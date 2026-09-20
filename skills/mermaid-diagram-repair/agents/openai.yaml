@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mermaid Diagram Repair"
+  short_description: "Repair Mermaid syntax and parse errors"
+  default_prompt: "Use $mermaid-diagram-repair to fix Mermaid parse errors and make Markdown diagrams render."

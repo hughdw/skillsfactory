@@ -1,0 +1,4 @@
+interface:
+  display_name: "多稿合并"
+  short_description: "Merge multiple drafts into one polished final article"
+  default_prompt: "Use $multi-draft-merge to merge several drafts into one polished article."

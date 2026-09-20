@@ -1,0 +1,4 @@
+interface:
+  display_name: "Merge Docs"
+  short_description: "Merge related docs into clean knowledge-base entries"
+  default_prompt: "Use $merge-docs to combine these related documents into one knowledge-base-ready document."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Markdown Citation Sync"
+  short_description: "Sync inline citations and footnotes between Markdown drafts"
+  default_prompt: "Use $markdown-citation-sync to copy inline citation tags and footnote definitions from a reference Markdown file into a cleaned companion draft."

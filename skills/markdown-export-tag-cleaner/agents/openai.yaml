@@ -1,0 +1,4 @@
+interface:
+  display_name: "Markdown Export Tag Cleaner"
+  short_description: "Strip private export tags from Markdown"
+  default_prompt: "Use $markdown-export-tag-cleaner to remove private export tags like `cite...` and unwrap entity tags in a Markdown file."

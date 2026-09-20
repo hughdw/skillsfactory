@@ -1,0 +1,4 @@
+interface:
+  display_name: "DeepWiki Citations"
+  short_description: "Clean or link DeepWiki Markdown citations deterministically"
+  default_prompt: "Use $deepwiki-citations to remove inline markers and citation excerpts while retaining File lines in this DeepWiki report."
