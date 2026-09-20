@@ -52,26 +52,3 @@ Mary 的菜单在 `customize.toml` 中通过 `[[agent.menu]]` 数组定义，每
 ## 自定义机制
 
 Mary 的行为可以通过三层配置覆盖进行定制：`{skill-root}/customize.toml`（默认值）、`_bmad/custom/bmad-agent-analyst.toml`（团队级覆盖，提交到 git）、`_bmad/custom/bmad-agent-analyst.user.toml`（个人级覆盖）。标量值直接覆盖，表(table)深度合并，带 `code`/`id` 的表数组按键匹配替换或追加，其余数组则追加。文档中给出的示例是为她添加合规意识的持久事实(persistent_facts)，例如涉及医疗、金融或儿童数据领域时始终加入"监管审查"章节。   组织级的名称/描述展示也可以在 party-mode 花名册中通过中央配置 `_bmad/custom/config.toml` 覆盖（不影响其内部激活逻辑）。
-
-### Citations
-
-**File:** skills/bmad-agent-analyst/module-manifest.toml (L1-4)
-**File:** skills/bmad-agent-analyst/customize.toml (L16-16)
-**File:** skills/bmad-agent-analyst/customize.toml (L40-40)
-**File:** skills/bmad-agent-analyst/customize.toml (L41-41)
-**File:** skills/bmad-agent-analyst/customize.toml (L42-42)
-**File:** skills/bmad-agent-analyst/customize.toml (L45-49)
-**File:** skills/bmad-agent-analyst/customize.toml (L55-103)
-**File:** docs/reference/skills-and-agents.md (L46-56)
-**File:** docs/reference/skills-and-agents.md (L58-60)
-**File:** skills/bmad-agent-analyst/SKILL.md (L6-10)
-**File:** skills/bmad-agent-analyst/SKILL.md (L21-31)
-**File:** skills/bmad-agent-analyst/SKILL.md (L33-35)
-**File:** skills/bmad-agent-analyst/SKILL.md (L37-41)
-**File:** skills/bmad-agent-analyst/SKILL.md (L43-45)
-**File:** skills/bmad-agent-analyst/SKILL.md (L47-52)
-**File:** skills/bmad-agent-analyst/SKILL.md (L54-58)
-**File:** skills/bmad-agent-analyst/SKILL.md (L60-64)
-**File:** skills/bmad-agent-analyst/SKILL.md (L66-72)
-**File:** docs/zh-cn/how-to/expand-bmad-for-your-org.md (L151-157)
-**File:** docs/zh-cn/how-to/expand-bmad-for-your-org.md (L244-248)
