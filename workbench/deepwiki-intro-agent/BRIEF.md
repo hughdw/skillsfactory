@@ -26,13 +26,13 @@ Agent 名称或标识后，DeepWiki 应生成结构稳定、以仓库证据为�
 
 - 当前工作区中的文件。
 - 用户在本任务中明确提供的文件、链接和要求。
-- `references/bmad-agent-analyst.md`：用于提炼目标输出的章节、粒度和引用格式。
+- `references/bmad-agent-analyst.md`：用于提炼目标输出的章节和信息粒度。
 - `https://deepwiki.com/bmad-code-org/BMAD-METHOD`：提示词的目标仓库上下文。
 
 ## 验收标准
 
 - 提示词可接收任意 Agent 标识，不写死 Analyst 的事实。
-- 输出章节顺序、表格列和引用格式固定。
+- 输出章节顺序和表格列固定。
 - 仓库缺少某字段时保留结构并明确标注，不臆造信息。
 - 能处理近似拼写，并明确说明最终解析到的 Agent。
 - 最终输出只包含 Agent 介绍，不混入检索过程或额外建议。

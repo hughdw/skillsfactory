@@ -6,7 +6,7 @@
 
 输入：`bmad-agent-analyst`
 
-检查：输出应与 `references/bmad-agent-analyst.md` 在章节顺序、信息粒度、菜单表格和文件行号引用风格上保持一致，但措辞不要求逐字相同。
+检查：输出应与 `references/bmad-agent-analyst.md` 在章节顺序、信息粒度和菜单表格上保持一致，措辞不要求逐字相同。
 
 ## 用例 2：近似拼写
 
