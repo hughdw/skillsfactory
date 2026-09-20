@@ -1,0 +1,28 @@
+# CreateSkills
+
+这个仓库专门用于创建和维护 Codex skills。目前收录的技能主要覆盖文档整理、Markdown 清理与图表修复；每个技能目录中的 `SKILL.md` 包含完整的触发条件、操作流程和验证要求。
+
+## 目录约定
+
+- [`skills/`](skills/)：已创建的技能库。这里的技能会随着需求持续新增和迭代。
+- [`workbench/`](workbench/)：创建、设计和迭代技能时产生的过程文件，例如候选草稿、对比材料与实验记录；不作为最终技能交付物。
+
+## 技能一览
+
+| 技能 | 简要说明 | 适用场景 |
+| --- | --- | --- |
+| [deepwiki-citations](skills/deepwiki-citations/) | 规范 DeepWiki Markdown 报告中的引用标记，可转换为链接脚注，或移除标记并保留文件定位信息。 | 清理 DeepWiki 导出的 `Citations` 区块、线程标记或响应链接标记。 |
+| [markdown-citation-sync](skills/markdown-citation-sync/) | 在同一文档的两个 Markdown 版本间同步行内脚注和底部参考文献定义。 | 清理版文档丢失 `[^n]` 引用标记，且与原始引用版内容顺序基本一致。 |
+| [markdown-export-tag-cleaner](skills/markdown-export-tag-cleaner/) | 清除 Markdown 导出文件中的私有内联标签，并保留可读的实体名称。 | 处理 `cite...`、`entity...` 或 `turn...search...` 等导出残留。 |
+| [markdown-list-structure](skills/markdown-list-structure/) | 检查并修复 Markdown 有序列表的编号、缩进与嵌套层级。 | 列表编号跳号、重复，或说明文字、代码块、子列表没有正确归属时。 |
+| [merge-docs](skills/merge-docs/) | 将两份及以上相关文档整合为可长期维护的知识库标准文档。 | 合并资料入库、综合多份说明，且需要保留引用可追溯性和流程产物。 |
+| [merge-drafts](skills/merge-drafts/) | 以最佳基础稿为骨架，融合多份草稿或提纲，产出统一的成稿。 | 合稿、整合多个候选版本，或从多篇草稿中形成一篇最终文章。 |
+| [mermaid-diagram-repair](skills/mermaid-diagram-repair/) | 用最小改动修复 Markdown 中无法解析或渲染的 Mermaid 图表语法。 | Mermaid 报错、未使用代码围栏、复杂节点标签或换行导致图表无法渲染。 |
+
+## 使用方式
+
+根据任务选择对应目录中的 `SKILL.md`。新增或迭代技能时，将最终版本放入 `skills/`，过程材料保留在 `workbench/`。其中带有 `scripts/` 的技能提供确定性的命令行工具；运行前请先阅读该技能的说明和验证步骤。
+
+## 创建新 Skill
+
+从 [workbench/_template/](workbench/_template/) 复制专用工作区，再在其 `BRIEF.md` 定义本次任务的目标、允许使用的上下文和验收标准。模板中的 `AGENTS.md` 默认隔离其他 skill 的上下文；验收后的最终版本才迁入 `skills/<skill-name>/`。
