@@ -5,7 +5,7 @@
 ## 目录约定
 
 - [`skills/`](skills/)：已创建的技能库。这里的技能会随着需求持续新增和迭代。
-- [`workbench/`](workbench/)：创建、设计和迭代技能时产生的过程文件，例如候选草稿、对比材料与实验记录；不作为最终技能交付物。
+- [`workbench/`](workbench/)：创建、设计和迭代技能时产生的过程文件，例如候选草稿、对比材料与实验记录；不作为最终技能交付物。详见其 [使用说明](workbench/README.md)。
 
 ## 技能一览
 
@@ -25,4 +25,4 @@
 
 ## 创建新 Skill
 
-从 [workbench/_template/](workbench/_template/) 复制专用工作区，再在其 `BRIEF.md` 定义本次任务的目标、允许使用的上下文和验收标准。模板中的 `AGENTS.md` 默认隔离其他 skill 的上下文；验收后的最终版本才迁入 `skills/<skill-name>/`。
+按 [workbench 使用说明](workbench/README.md) 从 [workbench/_template/](workbench/_template/) 复制专用工作区，再在其 `BRIEF.md` 定义本次任务的目标、允许使用的上下文和验收标准。模板中的 `AGENTS.md` 默认隔离其他 skill 的上下文；验收后的最终版本才迁入 `skills/<skill-name>/`。
