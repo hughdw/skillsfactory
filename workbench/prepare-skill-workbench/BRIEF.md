@@ -17,6 +17,7 @@
 - 附加输出：一段可用于在该目录启动独立 Codex 任务的提示词；只提供文本，不自动创建任务。
 - 候选 skill：`drafts/prepare-skill-workbench/SKILL.md`。
 - 确定性辅助脚本：`drafts/prepare-skill-workbench/scripts/prepare_workbench.py`。
+- 用户验收后的最终版本：`../../skills/prepare-skill-workbench/`。
 
 ## 范围外事项
 
@@ -60,3 +61,4 @@
 - 确定性操作应由脚本负责；当前至少包括名称校验、冲突检测、模板复制和占位符替换。
 - 脚本和参考文件按实际需要增加，不预先限制资源类型或数量。
 - 准备完成后只给出独立任务启动提示词，不自动创建新任务。
+- 用户已于 2026-09-21 验收候选版本，同意迁入 `skills/prepare-skill-workbench/` 并更新仓库技能一览。

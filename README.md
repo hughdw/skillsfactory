@@ -18,6 +18,7 @@
 | [merge-docs](skills/merge-docs/) | 将两份及以上相关文档整合为可长期维护的知识库标准文档。 | 合并资料入库、综合多份说明，且需要保留引用可追溯性和流程产物。 |
 | [merge-drafts](skills/merge-drafts/) | 以最佳基础稿为骨架，融合多份草稿或提纲，产出统一的成稿。 | 合稿、整合多个候选版本，或从多篇草稿中形成一篇最终文章。 |
 | [mermaid-diagram-repair](skills/mermaid-diagram-repair/) | 用最小改动修复 Markdown 中无法解析或渲染的 Mermaid 图表语法。 | Mermaid 报错、未使用代码围栏、复杂节点标签或换行导致图表无法渲染。 |
+| [prepare-skill-workbench](skills/prepare-skill-workbench/) | 为新 skill 澄清任务边界并初始化隔离工作区。 | 在编写候选 skill 前确认简报、复制模板并准备独立工作区。 |
 
 ## 使用方式
 
