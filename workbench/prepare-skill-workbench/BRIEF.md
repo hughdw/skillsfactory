@@ -17,12 +17,14 @@
 - 附加输出：一段可用于在该目录启动独立 Codex 任务的提示词；只提供文本，不自动创建任务。
 - 候选 skill：`drafts/prepare-skill-workbench/SKILL.md`。
 - 确定性辅助脚本：`drafts/prepare-skill-workbench/scripts/prepare_workbench.py`。
-- 用户验收后的最终版本：`../../skills/prepare-skill-workbench/`。
+- 唯一权威版本：`drafts/prepare-skill-workbench/`。
+- `../../skills/prepare-skill-workbench/` 与 `../../.agents/skills/prepare-skill-workbench/` 仅可作为经明确授权后从权威版本生成的派生副本。
 
 ## 范围外事项
 
 - 不编写目标 skill 的候选 `SKILL.md`，不创建其脚本、参考资料或测试材料。
-- 不把目标 skill 迁入 `skills/`，也不执行安装或发布。
+- 不直接创建、编辑或删除 `skills/<skill-name>/` 与 `.agents/skills/<skill-name>/`，也不执行安装或发布。
+- 不把准备、编写、编辑或验收解释为同步派生副本的授权。
 - 不自动创建或启动新的 Codex 任务。
 - 不自动复制用户材料到 `references/` 或 `fixtures/`。
 - 不覆盖或合并已有的 `workbench/<skill-name>/`。
@@ -50,6 +52,8 @@
 - `BRIEF.md` 的所有章节都有具体内容，并明确列出允许使用的外部上下文及用途。
 - 不读取未被允许的其他 skill 或 workbench 内容，不自动扩张授权边界。
 - 完成后报告创建路径、关键边界和独立任务启动提示词，但不自动创建该任务。
+- 创建、编辑和删除目标 skill 时只操作 `workbench/<skill-name>/`；派生副本不被直接修改。
+- 派生副本的同步必须另行取得用户明确授权，并以工作台权威版本为唯一输入。
 - 候选 skill 通过 `quick_validate.py`；辅助脚本至少验证成功初始化、非法名称和目标冲突三类行为。
 
 ## 决策记录
@@ -61,4 +65,7 @@
 - 确定性操作应由脚本负责；当前至少包括名称校验、冲突检测、模板复制和占位符替换。
 - 脚本和参考文件按实际需要增加，不预先限制资源类型或数量。
 - 准备完成后只给出独立任务启动提示词，不自动创建新任务。
-- 用户已于 2026-09-21 验收候选版本，同意迁入 `skills/prepare-skill-workbench/` 并更新仓库技能一览。
+- 用户已于 2026-09-21 验收初始候选版本；当时曾同步到 `skills/prepare-skill-workbench/` 与 `.agents/skills/prepare-skill-workbench/`。
+- 自 2026-09-21 起，`workbench/<skill-name>/` 是每个 skill 的唯一权威来源；skill 的创建、编辑和删除只作用于工作台。`skills/` 与 `.agents/skills/` 仅为派生副本，不得直接操作。
+- 派生副本同步是独立、需明确授权的操作，不由验收或普通维护请求隐含授权。
+- 本次边界调整将 `prepare-skill-workbench` 的权威版本提升为 `1.1.0`；未同步派生副本。

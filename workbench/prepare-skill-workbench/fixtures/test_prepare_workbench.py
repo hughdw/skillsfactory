@@ -84,6 +84,24 @@ class PrepareWorkbenchTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(marker.read_text(encoding="utf-8"), "unchanged")
 
+    def test_does_not_modify_derived_skill_directories(self) -> None:
+        derived_directories = (
+            self.repo_root / "skills" / "sample-skill",
+            self.repo_root / ".agents" / "skills" / "sample-skill",
+        )
+        for directory in derived_directories:
+            directory.mkdir(parents=True)
+            (directory / "SKILL.md").write_text("derived copy\n", encoding="utf-8")
+
+        result = self.run_script("sample-skill")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for directory in derived_directories:
+            self.assertEqual(
+                (directory / "SKILL.md").read_text(encoding="utf-8"),
+                "derived copy\n",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

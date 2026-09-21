@@ -2,12 +2,18 @@
 name: prepare-skill-workbench
 description: 为 CreateSkills 仓库中的新 Codex skill 准备隔离工作区。当用户希望在编写候选 skill 之前澄清、规划或初始化新 skill 时使用；在经确认的 BRIEF 和目录骨架完成后停止。
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
 ---
 
 # 准备 Skill 工作区
 
 把初步的 skill 想法转化为经过确认且相互隔离的 `workbench/<skill-name>/` 工作区。只完成创建前的准备，不编写或安装目标 skill。
+
+## 保持单一权威来源
+
+`workbench/<skill-name>/` 是目标 skill 的唯一权威来源。创建、编辑和删除目标 skill 时，只能操作该工作区。`skills/<skill-name>/` 和 `.agents/skills/<skill-name>/` 是派生副本，不得直接创建、编辑或删除。
+
+同步派生副本是当前流程之外的独立操作。只有用户明确授权同步且仓库已有约定的同步流程时，才可从工作台权威版本生成派生副本；准备、编写、编辑或验收 skill 均不隐含同步授权。派生副本与工作台不一致时，以工作台为准。
 
 ## 确认仓库边界
 
@@ -73,6 +79,7 @@ python3 scripts/prepare_workbench.py --repo-root <absolute-repository-root> --na
 - `BRIEF.md` 的所有章节都有具体内容；
 - 允许使用的上下文足以让后续任务执行隔离规则；
 - 没有为目标 skill 创建候选 `SKILL.md` 或最终 `skills/<skill-name>/`。
+- 没有创建、编辑或删除 `skills/<skill-name>/` 或 `.agents/skills/<skill-name>/`。
 
 只在刚创建的工作区内修复问题，验证期间不要扩大上下文边界。
 
@@ -81,7 +88,7 @@ python3 scripts/prepare_workbench.py --repo-root <absolute-repository-root> --na
 报告创建的工作区路径并概括关键边界。提供一段用于启动独立 Codex 任务的提示词，但不要发送或执行它。根据已确认的简报调整提示词；可使用以下基础版本：
 
 ```text
-只在 <absolute-workbench-path> 中工作。先阅读 AGENTS.md 和 BRIEF.md，并将它们视为任务与上下文边界。候选 skill 放在 drafts/，参考资料、测试材料和过程记录分别放入其指定目录。在我明确验收候选版本之前，不要把任何内容迁入 skills/。
+只在 <absolute-workbench-path> 中工作。先阅读 AGENTS.md 和 BRIEF.md，并将它们视为任务与上下文边界。skill 的权威版本放在 drafts/，参考资料、测试材料和过程记录分别放入其指定目录。不要直接创建、编辑或删除 skills/<skill-name>/ 或 .agents/skills/<skill-name>/；如需同步派生副本，必须另行取得我的明确授权并使用仓库约定的同步流程。
 ```
 
-不要自动创建另一个 Codex 任务，不要编写目标 skill，不要把它迁入 `skills/`，也不要安装或发布它。
+不要自动创建另一个 Codex 任务，不要编写目标 skill，不要同步派生副本，也不要安装或发布它。
