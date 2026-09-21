@@ -1,6 +1,6 @@
 ---
 name: prepare-skill-workbench
-description: 为 CreateSkills 仓库中的新 Codex skill 准备隔离工作区。当用户希望在编写候选 skill 之前澄清、规划或初始化新 skill 时使用；在经确认的 BRIEF 和目录骨架完成后停止。
+description: 为 CreateSkills 仓库中的新 Codex skill 准备隔离工作区。当用户希望在编写候选 skill 之前澄清、规划或初始化新 skill 时使用；在经用户确认的准备摘要，以及完成并验证的 BRIEF 和目录骨架就绪后停止。
 metadata:
   version: "1.1.0"
 ---
@@ -11,9 +11,9 @@ metadata:
 
 ## 保持单一权威来源
 
-`workbench/<skill-name>/` 是目标 skill 的唯一权威来源。创建、编辑和删除目标 skill 时，只能操作该工作区。`skills/<skill-name>/` 和 `.agents/skills/<skill-name>/` 是派生副本，不得直接创建、编辑或删除。
+`workbench/<skill-name>/` 是目标 skill 的权威工作区；候选源码以其中 `drafts/` 下的版本为准。创建、编辑和删除目标 skill 时，只能操作该工作区。`skills/<skill-name>/` 和 `.agents/skills/<skill-name>/` 是派生副本，不得直接创建、编辑或删除。
 
-同步派生副本是当前流程之外的独立操作。只有用户明确授权同步且仓库已有约定的同步流程时，才可从工作台权威版本生成派生副本；准备、编写、编辑或验收 skill 均不隐含同步授权。派生副本与工作台不一致时，以工作台为准。
+同步派生副本是当前流程之外的独立操作。只有用户明确授权同步且仓库已有约定的同步流程时，才可从 `drafts/` 下的权威版本生成派生副本；准备、编写、编辑或验收 skill 均不隐含同步授权。派生副本与 `drafts/` 不一致时，以 `drafts/` 为准。
 
 ## 确认仓库边界
 
@@ -54,7 +54,7 @@ python3 scripts/prepare_workbench.py --repo-root <absolute-repository-root> --na
 
 脚本负责校验名称、仓库结构和模板，拒绝已有目标，复制模板，并替换 `AGENTS.md` 与 `BRIEF.md` 中的 `<skill-name>`。脚本可用时，不要手工重复这些文件系统操作。
 
-如果 `workbench/<skill-name>/` 已存在，不要覆盖、合并、删除或改名。报告冲突，并询问用户是沿用现有工作区还是选择其他名称。
+如果 `workbench/<skill-name>/` 已存在，不要覆盖、合并、删除或改名。报告冲突并停止本流程，询问用户是选择其他名称，还是另行启动针对现有工作区的后续流程；不要修改已有工作区。
 
 ## 完成 `BRIEF.md`
 
@@ -91,4 +91,4 @@ python3 scripts/prepare_workbench.py --repo-root <absolute-repository-root> --na
 只在 <absolute-workbench-path> 中工作。先阅读 AGENTS.md 和 BRIEF.md，并将它们视为任务与上下文边界。skill 的权威版本放在 drafts/，参考资料、测试材料和过程记录分别放入其指定目录。不要直接创建、编辑或删除 skills/<skill-name>/ 或 .agents/skills/<skill-name>/；如需同步派生副本，必须另行取得我的明确授权并使用仓库约定的同步流程。
 ```
 
-不要自动创建另一个 Codex 任务，不要编写目标 skill，不要同步派生副本，也不要安装或发布它。
+完成交接后停止。不要自动创建另一个 Codex 任务；同步、安装或发布均需另行请求和授权。
