@@ -1,6 +1,8 @@
 ---
 name: prepare-skill-workbench
 description: 为 CreateSkills 仓库中的新 Codex skill 准备隔离工作区。当用户希望在编写候选 skill 之前澄清、规划或初始化新 skill 时使用；在经确认的 BRIEF 和目录骨架完成后停止。
+metadata:
+  version: "1.0.0"
 ---
 
 # 准备 Skill 工作区
