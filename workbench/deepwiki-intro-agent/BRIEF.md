@@ -13,8 +13,8 @@ Agent 名称或标识后，DeepWiki 应生成结构稳定、以仓库证据为�
 ## 输入与预期产出
 
 - 输入：Agent 的名称、技能 ID、菜单名或近似拼写。
-- 输出：可直接发送给 DeepWiki 的提示词候选版。
-- 候选版位置：`drafts/deepwiki-intro-agent/SKILL.md`。
+- 输出：可直接发送给 DeepWiki 的提示词候选版及其独立使用说明。
+- 候选版位置：`drafts/deepwiki-intro-agent/SKILL.md`；使用说明：`drafts/deepwiki-intro-agent/USAGE.md`。
 
 ## 范围外事项
 
@@ -33,7 +33,9 @@ Agent 名称或标识后，DeepWiki 应生成结构稳定、以仓库证据为�
 ## 验收标准
 
 - 提示词可接收任意 Agent 标识，不写死 Analyst 的事实。
+- 使用说明独立于可复制的 DeepWiki prompt。
 - 输出章节顺序和表格列固定。
+- 固定输出结构以单独代码块展示，字段填充规则与模板分离。
 - 仓库缺少某字段时保留结构并明确标注，不臆造信息。
 - 能处理近似拼写，并明确说明最终解析到的 Agent。
 - 最终输出只包含 Agent 介绍，不混入检索过程或额外建议。

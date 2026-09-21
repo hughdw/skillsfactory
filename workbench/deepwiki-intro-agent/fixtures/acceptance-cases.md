@@ -1,12 +1,14 @@
 # 验收用例
 
-将 `drafts/deepwiki-intro-agent/SKILL.md` 正文中的 `<AGENT>` 分别替换为以下输入，并发送给目标 DeepWiki 仓库。
+按 `drafts/deepwiki-intro-agent/USAGE.md` 的说明，将 `drafts/deepwiki-intro-agent/SKILL.md` 正文中的 `<AGENT>` 分别替换为以下输入，并只发送 prompt 正文给目标 DeepWiki 仓库。
 
 ## 用例 1：规范技能 ID
 
 输入：`bmad-agent-analyst`
 
 检查：输出应与 `references/bmad-agent-analyst.md` 在章节顺序、信息粒度和菜单表格上保持一致，措辞不要求逐字相同。
+
+同时检查：`## 固定输出格式` 包含单独的 Markdown 模板代码块，且输出章节、字段和表格都在该代码块中。
 
 ## 用例 2：近似拼写
 
