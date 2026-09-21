@@ -1,0 +1,62 @@
+# prepare-skill-workbench：任务说明
+
+## 目标
+
+创建一个仓库专用 skill，把新 skill 开发开始前的需求澄清、上下文隔离和工作区初始化变成一致、可验证的流程。它应从一个初步想法推进到 `workbench/<skill-name>/` 及其 `BRIEF.md` 已准备完成，但不开始编写候选 `SKILL.md`。
+
+## 触发场景
+
+- 用户准备在本仓库创建一个新 skill，希望先建立隔离工作区。
+- 用户要求初始化 skill workbench、整理创建前提，或先定义 skill 的目标、边界和验收标准。
+- 用户给出一个 skill 想法，希望在正式编写之前完成准备工作。
+
+## 输入与预期产出
+
+- 输入：目标 skill 的初步想法，以及可推断或由用户确认的名称、目标、触发场景、输入与产出、范围外事项、允许使用的上下文、验收标准和重要设计决策。
+- 输出：`workbench/<skill-name>/` 隔离工作区，其中 `AGENTS.md` 已绑定目标名称，`BRIEF.md` 已填写经用户确认的内容，四个过程目录保持模板结构。
+- 附加输出：一段可用于在该目录启动独立 Codex 任务的提示词；只提供文本，不自动创建任务。
+- 候选 skill：`drafts/prepare-skill-workbench/SKILL.md`。
+- 确定性辅助脚本：`drafts/prepare-skill-workbench/scripts/prepare_workbench.py`。
+
+## 范围外事项
+
+- 不编写目标 skill 的候选 `SKILL.md`，不创建其脚本、参考资料或测试材料。
+- 不把目标 skill 迁入 `skills/`，也不执行安装或发布。
+- 不自动创建或启动新的 Codex 任务。
+- 不自动复制用户材料到 `references/` 或 `fixtures/`。
+- 不覆盖或合并已有的 `workbench/<skill-name>/`。
+- 不泛化到缺少本仓库 `workbench/_template/` 约定的其他项目。
+
+## 允许使用的上下文
+
+- 当前工作区中的文件。
+- 用户在本任务中明确提供的文件、要求和已确认决策。
+- `/Users/hughdwong/Work/AI/CreateSkills/README.md`：本仓库的 skill 创建约定。
+- `/Users/hughdwong/Work/AI/CreateSkills/workbench/README.md`：隔离工作区流程的事实来源。
+- `/Users/hughdwong/Work/AI/CreateSkills/workbench/_template/AGENTS.md`：工作区边界模板。
+- `/Users/hughdwong/Work/AI/CreateSkills/workbench/_template/BRIEF.md`：任务说明模板。
+- `/Users/hughdwong/.codex/skills/.system/skill-creator/SKILL.md`：skill 结构、编写和验证原则。
+
+## 验收标准
+
+- 在任何写入前，先形成包含关键字段的准备摘要，并取得用户明确确认。
+- 对可合理推断的字段给出建议，只询问会实质改变结果的缺失信息。
+- 使用脚本完成名称校验、仓库标记和模板完整性检查、目标冲突检查、模板复制和 `<skill-name>` 占位符替换。
+- 名称只接受小写字母、数字和连字符，少于 64 个字符，且不能以连字符开头或结尾。
+- 目标工作区已存在时，脚本失败退出且不修改任何现有文件。
+- 初始化失败时不遗留新建的不完整目标工作区。
+- 生成的 `AGENTS.md` 不含未替换的 `<skill-name>`；四个过程目录与模板一致。
+- `BRIEF.md` 的所有章节都有具体内容，并明确列出允许使用的外部上下文及用途。
+- 不读取未被允许的其他 skill 或 workbench 内容，不自动扩张授权边界。
+- 完成后报告创建路径、关键边界和独立任务启动提示词，但不自动创建该任务。
+- 候选 skill 通过 `quick_validate.py`；辅助脚本至少验证成功初始化、非法名称和目标冲突三类行为。
+
+## 决策记录
+
+- skill 名称采用 `prepare-skill-workbench`。
+- 定位为本仓库专用，不做跨仓库通用化。
+- 保持默认的自动发现能力，不设置为仅显式调用。
+- 写入工作区前必须展示准备摘要并取得用户确认。
+- 确定性操作应由脚本负责；当前至少包括名称校验、冲突检测、模板复制和占位符替换。
+- 脚本和参考文件按实际需要增加，不预先限制资源类型或数量。
+- 准备完成后只给出独立任务启动提示词，不自动创建新任务。
