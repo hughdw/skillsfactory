@@ -12,6 +12,7 @@
 | 技能 | 简要说明 | 适用场景 |
 | --- | --- | --- |
 | [deepwiki-citations](skills/deepwiki-citations/) | 规范 DeepWiki Markdown 报告中的引用标记，可转换为链接脚注，或移除标记并保留文件定位信息。 | 清理 DeepWiki 导出的 `Citations` 区块、线程标记或响应链接标记。 |
+| [deepwiki-intro-agent](skills/deepwiki-intro-agent/) | 生成可直接发送给 DeepWiki 的提示词，按固定结构产出以仓库证据为依据的中文 Agent 介绍。 | 需要详细介绍 BMAD-METHOD 仓库中的某个 Agent，且要求结构稳定、不臆造仓库未声明的事实。 |
 | [markdown-citation-sync](skills/markdown-citation-sync/) | 在同一文档的两个 Markdown 版本间同步行内脚注和底部参考文献定义。 | 清理版文档丢失 `[^n]` 引用标记，且与原始引用版内容顺序基本一致。 |
 | [markdown-export-tag-cleaner](skills/markdown-export-tag-cleaner/) | 清除 Markdown 导出文件中的私有内联标签，并保留可读的实体名称。 | 处理 `cite...`、`entity...` 或 `turn...search...` 等导出残留。 |
 | [markdown-list-structure](skills/markdown-list-structure/) | 检查并修复 Markdown 有序列表的编号、缩进与嵌套层级。 | 列表编号跳号、重复，或说明文字、代码块、子列表没有正确归属时。 |

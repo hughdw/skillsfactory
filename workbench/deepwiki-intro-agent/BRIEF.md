@@ -15,11 +15,13 @@ Agent 名称或标识后，DeepWiki 应生成结构稳定、以仓库证据为�
 - 输入：Agent 的名称、技能 ID、菜单名或近似拼写。
 - 输出：可直接发送给 DeepWiki 的提示词候选版及其独立使用说明。
 - 候选版位置：`drafts/deepwiki-intro-agent/SKILL.md`；使用说明：`drafts/deepwiki-intro-agent/USAGE.md`。
+- 唯一权威版本：`drafts/deepwiki-intro-agent/`。
+- 派生副本：`../../skills/deepwiki-intro-agent/`，经用户明确授权后从权威版本同步。
 
 ## 范围外事项
 
 - 不介绍某个特定 Agent 的实际内容。
-- 不把候选版安装或迁入 `skills/`；迁入需先由用户验收。
+- 不把候选版安装或迁入 `skills/`；`skills/` 与 `.agents/skills/` 只作为派生副本，同步需用户单独明确授权，验收本身不构成授权。
 - 不要求 DeepWiki 输出仓库证据无法支持的字段值。
 
 ## 允许使用的上下文
@@ -47,3 +49,4 @@ Agent 名称或标识后，DeepWiki 应生成结构稳定、以仓库证据为�
 - 对缺失字段使用统一占位语句，使不同 Agent 的输出仍然可比较。
 - 自定义内容使用“自定义文件”和“可自定义项”分组呈现；覆盖规则仅在有证据时补充。
 - 使用方式单列直接调用与菜单触发器，避免把调用入口隐含在菜单能力中。
+- 用户已于 2026-09-28 验收候选版本，并明确授权将权威版本同步为派生副本 `skills/deepwiki-intro-agent/`，同时登记仓库技能一览。
