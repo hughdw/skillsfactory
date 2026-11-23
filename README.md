@@ -1,4 +1,4 @@
-# CreateSkills
+# SkillsFactory
 
 这个仓库专门用于创建和维护 Codex skills。目前收录的技能主要覆盖文档整理、Markdown 清理与图表修复；每个技能目录中的 `SKILL.md` 包含完整的触发条件、操作流程和验证要求。
 

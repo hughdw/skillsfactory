@@ -1,6 +1,6 @@
 ---
 name: prepare-skill-workbench
-description: 为 CreateSkills 仓库中的新 Codex skill 准备隔离工作区。当用户希望在编写候选 skill 之前澄清、规划或初始化新 skill 时使用；在经用户确认的准备摘要，以及完成并验证的 BRIEF 和目录骨架就绪后停止。
+description: 为 SkillsFactory 仓库中的新 Codex skill 准备隔离工作区。当用户希望在编写候选 skill 之前澄清、规划或初始化新 skill 时使用；在经用户确认的准备摘要，以及完成并验证的 BRIEF 和目录骨架就绪后停止。
 metadata:
   version: "1.1.0"
 ---
@@ -17,7 +17,7 @@ metadata:
 
 ## 确认仓库边界
 
-找到同时包含以下项目的 CreateSkills 仓库根目录：
+找到同时包含以下项目的 SkillsFactory 仓库根目录：
 
 - `README.md`
 - `workbench/README.md`

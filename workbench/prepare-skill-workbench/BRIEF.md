@@ -34,10 +34,10 @@
 
 - 当前工作区中的文件。
 - 用户在本任务中明确提供的文件、要求和已确认决策。
-- `/Users/hughdwong/Work/AI/CreateSkills/README.md`：本仓库的 skill 创建约定。
-- `/Users/hughdwong/Work/AI/CreateSkills/workbench/README.md`：隔离工作区流程的事实来源。
-- `/Users/hughdwong/Work/AI/CreateSkills/workbench/_template/AGENTS.md`：工作区边界模板。
-- `/Users/hughdwong/Work/AI/CreateSkills/workbench/_template/BRIEF.md`：任务说明模板。
+- `/Users/hughdwong/Work/AI/SkillsFactory/README.md`：本仓库的 skill 创建约定。
+- `/Users/hughdwong/Work/AI/SkillsFactory/workbench/README.md`：隔离工作区流程的事实来源。
+- `/Users/hughdwong/Work/AI/SkillsFactory/workbench/_template/AGENTS.md`：工作区边界模板。
+- `/Users/hughdwong/Work/AI/SkillsFactory/workbench/_template/BRIEF.md`：任务说明模板。
 - `/Users/hughdwong/.codex/skills/.system/skill-creator/SKILL.md`：skill 结构、编写和验证原则。
 
 ## 验收标准
