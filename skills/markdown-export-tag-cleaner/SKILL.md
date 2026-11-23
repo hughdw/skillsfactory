@@ -1,6 +1,6 @@
 ---
 name: markdown-export-tag-cleaner
-description: Remove private inline export tags from Markdown files, especially AI or research-report exports that contain artifacts like `citeturn19search6...`, `entity["organization","FFmpeg",...]`, or raw `turn...search...` marker payloads embedded in prose. Use when Codex needs to strip those tags, preserve readable entity names, and leave normal Markdown citations or footnotes alone.
+description: Remove private inline export tags from Markdown files, especially AI or research-report exports that contain artifacts like `citeturn19search6...`, `entity["organization","FFmpeg",...]`, or raw `turn...search...` marker payloads embedded in prose. Use when stripping those tags while preserving readable entity names and leaving normal Markdown citations or footnotes alone.
 ---
 
 # Markdown Export Tag Cleaner

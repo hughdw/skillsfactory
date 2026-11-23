@@ -16,6 +16,8 @@
 
 ## 通用规则
 
+命令中的 `<skill-root>` 表示当前加载的 `merge-docs` 技能所在目录（包含 `SKILL.md`）；运行前替换为其绝对路径，不依赖固定安装位置。
+
 - 控制文件只包括本文件与 `workflow-state-template.md`；除它们外，每一步只读取当前步骤对应的 step reference。
 - 没有锁定当前步骤的 `Goal`、`Output for this step` 和 `Must not contain in output`，不要开始写文件。
 - 没有完成当前步骤前，不读取后续步骤的 reference 文件。
@@ -58,7 +60,7 @@
 
 - `rg --pcre2 -n '\[\^\d+\]|\[[^]]+\]\[\d+\]|(?<!\[)\[\d+\](?![\]:])' kb-structured-draft.md`
 - `rg -n '^\[(\^)?\d+\]:' kb-structured-draft.md`
-- `python3 .agents/skills/merge-docs/scripts/validate_kb_structured_draft.py <文档目录>`
+- `python3 "<skill-root>/scripts/validate_kb_structured_draft.py" <文档目录>`
 
 前两个命令都应无结果；只要命中，说明第 5 或第 6 步内容提前污染了第 4 步产物。第三个命令应通过；若失败，说明第 4 步写入了无法程序回指到 source docs 的正文句或列表项。
 
@@ -74,7 +76,7 @@
 ### Exit
 
 - [ ] 已生成 `kb-references.md`。
-- [ ] 已运行 `python3 .agents/skills/merge-docs/scripts/validate_kb_references.py <文档目录>` 并通过。
+- [ ] 已运行 `python3 "<skill-root>/scripts/validate_kb_references.py" <文档目录>` 并通过。
 - [ ] 没有修改 `kb-structured-draft.md`、`kb-cited-draft.md`、`kb-standardized-draft.md`、`kb-final.md`。
 - [ ] 每条“引用标签 -> 上下文”都能回指到源文档中的具体位置或连续句组。
 

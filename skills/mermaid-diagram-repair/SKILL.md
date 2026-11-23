@@ -1,6 +1,6 @@
 ---
 name: mermaid-diagram-repair
-description: Repair Mermaid diagram syntax in Markdown when Mermaid blocks fail to parse or render. Use when Codex needs to fix Mermaid parse errors, fence naked Mermaid source, rewrite complex node labels as quoted labels, replace literal newline escapes with HTML line breaks, or simplify node ids. Trigger on requests such as “修 Mermaid 流程图”, “mermaid 报错”, “Parse error on line”, “修复 Mermaid 语法”, or “让 mermaid 能渲染”.
+description: Repair Mermaid diagram syntax in Markdown when Mermaid blocks fail to parse or render. Use when fixing Mermaid parse errors, fencing naked Mermaid source, rewriting complex node labels as quoted labels, replacing literal newline escapes with HTML line breaks, or simplifying node ids. Trigger on requests such as “修 Mermaid 流程图”, “mermaid 报错”, “Parse error on line”, “修复 Mermaid 语法”, or “让 mermaid 能渲染”.
 ---
 
 # Mermaid Diagram Repair

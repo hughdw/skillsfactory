@@ -102,10 +102,10 @@
 - 不允许用一条概括性条目代表多处正文引用，除非源文档本身就是“连续多句共享同一引用”的情况
 - 如果引用出现在句末括号中，例如 `。([OpenClaw][1])`，提取的应是前面的完整句子，不要丢成空白或只剩括号
 
-生成完成后，立刻运行自动校验脚本，确认没有漏提、错位或数量不一致：
+生成完成后，立刻运行自动校验脚本，确认没有漏提、错位或数量不一致。将 `<skill-root>` 替换为当前加载的 `merge-docs` 技能所在目录的绝对路径（即包含 `SKILL.md` 的目录），不依赖固定安装位置：
 
 ```bash
-python3 .agents/skills/merge-docs/scripts/validate_kb_references.py <文档目录>
+python3 "<skill-root>/scripts/validate_kb_references.py" <文档目录>
 ```
 
 校验不通过时，先修正 `kb-references.md`，不要直接进入后续步骤。

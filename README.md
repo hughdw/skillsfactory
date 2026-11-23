@@ -1,11 +1,12 @@
 # SkillsFactory
 
-这个仓库专门用于创建和维护 Codex skills。目前收录的技能主要覆盖文档整理、Markdown 清理与图表修复；每个技能目录中的 `SKILL.md` 包含完整的触发条件、操作流程和验证要求。
+这个仓库用于创建和维护面向各类 Agent 的 Skills，不限定特定 Agent 平台。目前收录的技能主要覆盖文档整理、Markdown 清理与图表修复；每个技能目录中的 `SKILL.md` 包含完整的触发条件、操作流程和验证要求。
 
 ## 目录约定
 
-- [`skills/`](skills/)：已创建的技能库。这里的技能会随着需求持续新增和迭代。
-- [`workbench/`](workbench/)：创建、设计和迭代技能时产生的过程文件，例如候选草稿、对比材料与实验记录；不作为最终技能交付物。详见其 [使用说明](workbench/README.md)。
+- [`skills/`](skills/)：经明确授权同步的技能交付副本，用于查阅和使用，不直接维护。
+- [`workbench/`](workbench/)：技能的权威源码及创建、迭代过程材料，包括参考资料、测试材料与实验记录。详见其 [使用说明](workbench/README.md)。
+- `.agents/skills/`：供 Agent 发现技能的派生副本目录，不作为权威来源。
 
 ## 技能一览
 
@@ -82,12 +83,20 @@
 
 | 技能 | 中文 | 简要说明 | 适用场景 | 标签 | 备注 |
 | --- | --- | --- | --- | --- | --- |
-| [prepare-skill-workbench](skills/prepare-skill-workbench/) | 技能工作区准备 | 为新 skill 澄清任务边界并初始化隔离工作区。 | 在编写候选 skill 前确认简报、复制模板并准备独立工作区。 | `Codex`、`SkillsFactory` | |
+| [prepare-skill-workbench](skills/prepare-skill-workbench/) | 技能工作区准备 | 为新 skill 澄清任务边界并初始化隔离工作区。 | 在编写候选 skill 前确认简报、复制模板并准备独立工作区。 | `SkillsFactory` | |
 
 ## 使用方式
 
-根据任务选择对应目录中的 `SKILL.md`。新增或迭代技能时，将最终版本放入 `skills/`，过程材料保留在 `workbench/`。其中带有 `scripts/` 的技能提供确定性的命令行工具；运行前请先阅读该技能的说明和验证步骤。
+根据任务选择对应目录中的 `SKILL.md`。技能的安装位置、自动发现和显式调用方式由目标 Agent 决定。其中带有 `scripts/` 的技能提供确定性的命令行工具；运行前请先阅读该技能的说明和验证步骤。
+
+### 通用主体与平台适配
+
+- `SKILL.md` 及其必要的脚本、参考资料构成技能主体；平台或工具依赖应明确说明。
+- `agents/openai.yaml` 是可选的平台适配元数据，不是所有 Agent 的必需文件；其中的 `$skill-name` 写法不是跨平台统一调用语法。
+- 按实际需要添加平台适配文件，不要求每个技能都配齐各平台配置。
+
+新增或迭代技能只维护工作台中的权威源码；经用户明确授权后，才可通过同步流程生成或更新派生副本。验收不构成同步授权。
 
 ## 创建新 Skill
 
-按 [workbench 使用说明](workbench/README.md) 从 [workbench/_template/](workbench/_template/) 复制专用工作区，再在其 `BRIEF.md` 定义本次任务的目标、允许使用的上下文和验收标准。模板中的 `AGENTS.md` 默认隔离其他 skill 的上下文；验收后的最终版本才迁入 `skills/<skill-name>/`。
+按 [workbench 使用说明](workbench/README.md) 从 [workbench/_template/](workbench/_template/) 复制专用工作区，再在其 `BRIEF.md` 定义本次任务的目标、允许使用的上下文和验收标准。模板中的 `AGENTS.md` 默认隔离其他 skill 的上下文；验收后权威源码仍保留在 `workbench/<skill-name>/drafts/<skill-name>/`，不自动迁入或同步到派生目录。
