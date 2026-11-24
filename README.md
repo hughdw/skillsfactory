@@ -97,6 +97,20 @@
 
 新增或迭代技能只维护工作台中的权威源码；经用户明确授权后，才可通过同步流程生成或更新派生副本。验收不构成同步授权。
 
+## 同步 Skill
+
+使用仓库 CLI 将标准工作台发布包同步到 `skills/`。默认只预览；显式添加 `--apply` 才执行，不弹交互确认。
+
+```bash
+# 预览一个或多个技能，也可使用 --all
+python3 scripts/skills_factory.py sync prepare-skill-workbench deepwiki-intro-agent
+
+# 确认后执行；选中目标目录会与发布包对齐，包括删除目标独有文件
+python3 scripts/skills_factory.py sync prepare-skill-workbench --apply
+```
+
+需要 Python 3.10+，无需第三方依赖。仅识别 `workbench/<工作区>/drafts/<技能名>/SKILL.md`；不猜测历史材料的发布源，不删除无对应发布源的存量技能，也不更新 Agent 发现副本。完整规则、安全边界、恢复说明及测试命令见 [CLI 使用说明](docs/skills-factory-cli.md)。
+
 ## 创建新 Skill
 
 按 [workbench 使用说明](workbench/README.md) 从 [workbench/_template/](workbench/_template/) 复制专用工作区，再在其 `BRIEF.md` 定义本次任务的目标、允许使用的上下文和验收标准。模板中的 `AGENTS.md` 默认隔离其他 skill 的上下文；验收后权威源码仍保留在 `workbench/<skill-name>/drafts/<skill-name>/`，不自动迁入或同步到派生目录。
