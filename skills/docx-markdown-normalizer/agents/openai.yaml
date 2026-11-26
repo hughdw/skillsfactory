@@ -1,0 +1,4 @@
+interface:
+  display_name: "DOCX Markdown Normalizer"
+  short_description: "Normalize converted Markdown citations and references"
+  default_prompt: "Use $docx-markdown-normalizer to clean citations, escaped labels, and bottom reference blocks in converted Markdown."
