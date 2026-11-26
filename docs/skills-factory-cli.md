@@ -1,6 +1,6 @@
 # SkillsFactory CLI
 
-将工作台中的权威发布包单向同步到 `skills/`。本页说明命令行为、安全边界和恢复方式；工作台维护与派生副本的授权规则见 [Workbench](../workbench/README.md#权威来源与派生副本)。第一版仅支持手动触发的一次性 `sync` 命令，尚不支持其他仓库的软链接管理。
+CLI 提供两组手动触发、一次性退出的命令：`sync` 将工作台中的权威发布包单向同步到 `skills/`；`links` 管理其它仓库中指向 `skills/` 下 Skill 的软链接。本页说明命令行为、安全边界和恢复方式；工作台维护与派生副本的授权规则见 [Workbench](../workbench/README.md#权威来源与派生副本)。
 
 ## 环境与运行
 
@@ -92,7 +92,7 @@ metadata:
 
 工作台、工作区、`drafts`、发布包和 `skills` 根目录必须是实际目录。选中包及选中目标的内部只接受普通文件和目录，拒绝软链接（包括悬空链接）和管道、设备文件等特殊文件；过滤杂项前也先检查此边界，不能用忽略目录藏入链接。不会沿链接访问或清理其他位置。未选中交付目录中的链接不参与操作。
 
-本命令不修改 Agent 发现目录、技能索引，也不执行 Git 提交。未来其他仓库指向本仓库 `skills/<技能名>/` 的软链接，不属于本命令的操作对象。
+本命令不修改 Agent 发现目录、技能索引，也不执行 Git 提交。其它仓库指向本仓库 `skills/<技能名>/` 的软链接由 `links` 管理，不属于 `sync` 的操作对象。
 
 ## 写入失败与恢复
 
@@ -106,6 +106,91 @@ metadata:
 若已完成执行或回滚但临时资料清理失败，命令会警告并给出路径。先确认目标状态，再手动处理残留资料；工具不会自动清理以前的残留事务。
 
 **不要并发运行同步，也不要同时修改相关源或目标。** 工具能检测部分准备期间的变化，但不提供并发锁、持久事务日志或断电/强制终止后的自动恢复保证。遇到残留事务或恢复错误，应先核对备份和交付目录，再采取恢复操作，不要直接重跑并删除备份。
+
+## 跨仓库 Skill 软链接管理
+
+`links` 管理**其它仓库中指向本仓库 `skills/<技能名>/` 的软链接**。它不复制 Skill、不改工作台或技能内容、不隐式运行 `sync`，也不扫描整台电脑。
+
+### 常用命令
+
+以下 `/path/to/project` 是使用方仓库的示例路径，请替换成实际路径。默认链接目录为该仓库的 `.agents/skills/`。
+
+```bash
+# 帮助
+python3 scripts/skills_factory.py links --help
+python3 scripts/skills_factory.py links add --help
+
+# 展示全部已登记位置的实际状态
+python3 scripts/skills_factory.py links list
+
+# 检查指定位置，即使它尚未登记；展示不会写入登记表
+python3 scripts/skills_factory.py links list --repo /path/to/project
+python3 scripts/skills_factory.py links list --repo /path/to/project --skills-dir .claude/skills
+
+# 预览批量创建软链接
+python3 scripts/skills_factory.py links add --repo /path/to/project merge-docs external-writing
+
+# 明确授权创建；实际添加时自动登记位置
+python3 scripts/skills_factory.py links add --repo /path/to/project merge-docs external-writing --apply
+
+# 引入当前全部 Skill；以后新增的 Skill 不会自动建立链接
+python3 scripts/skills_factory.py links add --repo /path/to/project --all --apply
+
+# 使用其它内部目录；同一仓库可以分别管理多个链接位置
+python3 scripts/skills_factory.py links add --repo /path/to/project --skills-dir .claude/skills merge-docs --apply
+
+# 预览/执行移除，只解除软链接，不删除被指向的 Skill
+python3 scripts/skills_factory.py links remove --repo /path/to/project merge-docs
+python3 scripts/skills_factory.py links remove --repo /path/to/project merge-docs --apply
+python3 scripts/skills_factory.py links remove --repo /path/to/project --all --apply
+
+# 只取消位置登记，不操作链接；也可用于已经不存在的仓库
+python3 scripts/skills_factory.py links forget --repo /path/to/project
+python3 scripts/skills_factory.py links forget --repo /path/to/project --apply
+```
+
+`add/remove` 必须提供至少一个 Skill 名或单独使用 `--all`，两者互斥；名称去重，不提供链接别名。一次写命令只操作一个链接位置，不跨仓库批量写入。`list` 不传 `--repo` 时总览登记位置；此时不能单独指定 `--skills-dir`。`list` 不接受 `--apply`。
+
+**所有写命令默认只预览，显式 `--apply` 才写入，无交互确认。** 每次重新检查实际状态，预览不是获批快照。
+
+### 来源、指向和冲突
+
+- Skill 来源是本仓库的 `skills/`，不要求存在对应工作台。尚未交付到 `skills/` 的内容须先单独运行 `sync`。
+- 显式选择的 Skill 必须是实际目录，包含普通文件 `SKILL.md`，元数据格式沿用上文规则：`name` 与目录名一致、`description` 非空。选中内容内部仅接受普通文件和目录，拒绝软链接及特殊文件。
+- 添加 `--all` 检查当前 `skills/` 下含 `SKILL.md` 的直接子目录；普通根文件和没有 `SKILL.md` 的普通目录不参与。候选无效或存在软链接包时整批报错，不静默跳过，也不自动修正存量数据。没有候选则不创建目录或登记表。
+- 新建链接使用**绝对路径**。只移动使用方仓库，链接仍可访问原 Skill；原登记位置会显示不存在，使用新路径再次添加可登记新位置。移动 SkillsFactory 会使原链接失效，首版不提供自动搬迁或修复。
+- 只认可链接名与所指向本库 Skill 名一致的直接链接。工具创建的绝对链接及手工创建的规范相对链接均可识别；链式链接、指向其它 Skill 或其它来源的链接不视为本库对应链接。
+
+| 位置的实际状态 | 添加 | 移除指定名称 |
+| --- | --- | --- |
+| 不存在 | 创建绝对路径链接 | 无操作 |
+| 正确指向本库对应 Skill | 保持链接不变，必要时登记位置 | 只解除链接 |
+| 指向本库对应 Skill，但源已不存在 | 源校验失败，整批拒绝 | 允许解除悬空链接 |
+| 其它链接 | 冲突，整批拒绝 | 拒绝删除 |
+| 真实文件或目录 | 冲突，整批拒绝 | 拒绝删除 |
+
+移除 `--all` 只选择该位置中属于本库的链接，包括悬空链接，保留所有其它内容。登记表中有记录不构成删除许可；登记过的链接被换成真实目录或其它链接后仍受保护。没有强制覆盖模式。
+
+### 链接位置与登记表
+
+- `--repo` 指向已经存在的使用方仓库目录，不强制要求含 `.git`；根路径先规范化，可以通过仓库根的路径别名指定。
+- `--skills-dir` 必须是仓库内部的非空相对目录，不接受绝对路径、`..` 或仓库根自身。仓库根以下的目录及父级必须是实际目录，禁止通过软链接重定向；不允许将链接写入 SkillsFactory 自身内部。
+- 添加时可以创建缺失的链接目录；移除后保留空目录及登记，不自动清理已有父目录。
+- 登记表为 SkillsFactory 内的 `.skills-factory/registry.json`，该目录已加入 `.gitignore`。它只记录仓库绝对路径和内部相对目录，是本机索引，不是链接实际状态或链接所有权证明。
+- 预览、展示和无操作的命令不创建登记表；首次实际添加且需要登记位置时创建。正确的手工链接可以通过再次 `add --apply` 登记，不重建原链接。
+- 展示会检查实际目录，区分有效链接、悬空链接、源异常、其它链接、其它内容、空目录及位置不存在。不会自动登记、清理过期记录或找出未登记位置中的手工链接。
+- `forget` 只移除一个位置的登记记录，支持缺失或已被替换的位置；保留链接与目录。最后一条登记取消后保留空登记表。
+- 登记表内容损坏、版本不支持，或状态目录/登记表被换成软链接时会报错，不静默重置或覆盖。
+
+### 写入失败和恢复
+
+整批先校验再执行；任一来源、路径或冲突校验失败，不写入链接或登记表。执行期间再检查相关状态，但**不提供并发锁**。
+
+有实际变更的 `--apply` 在系统临时目录（遵循 `TMPDIR`）准备恢复资料：`recovery.json` 记录链接位置、修改前后的精确指向及登记表路径；已有登记表另存 `registry.before.json`。链接操作完成后，以同目录文件替换更新登记表，避免暴露半份 JSON；整批操作不是原子可见的。
+
+执行异常时尝试恢复已触及的链接及登记表，并只移除本次新建且仍为空的目录。不会递归清理使用方目录；恢复时遇到其它内容也不会强制覆盖。恢复失败时返回 1，报告未完成事项和保留资料路径。写入或恢复中断时保留资料，不声称已自动回滚。正常完成或成功回滚后清理本次恢复资料。
+
+不要并发运行写操作或同时修改相关路径。对断电、强制终止及其它进程修改不承诺自动恢复。恢复资料位于系统临时目录，可能被系统清理；遇到异常应及时检查实际链接和登记表，必要时先保存恢复资料。工具不自动处理此前残留事务。
 
 ## 退出码
 
@@ -123,6 +208,11 @@ metadata:
 python3 -m unittest discover -s tests -v
 ```
 
-测试在临时仓库执行写入，并通过故障注入检查批量恢复及恢复失败时的备份保留，不向本仓库真实 `skills/` 执行同步。
+测试在临时仓库执行同步和软链接写入，并通过故障注入检查批量恢复及恢复失败时的资料保留，不向真实 `skills/` 执行同步，也不修改真实外部仓库。覆盖默认只读、批量选择、冲突保护、悬空链接、路径越界、父级软链接、登记表校验、幂等及取消登记等行为。
 
-规格与实施记录见 [本地规格](../.scratch/skills-factory-cli/spec.md) 和 [实施问题](../.scratch/skills-factory-cli/issues/01-sync-cli.md)。领域术语见 [GLOSSARY.md](../GLOSSARY.md)。
+规格与实施记录：
+
+- 功能一：[本地规格](../.scratch/skills-factory-cli/spec.md)、[实施问题](../.scratch/skills-factory-cli/issues/01-sync-cli.md)。
+- 功能二：[本地规格](../.scratch/skill-links/spec.md)、[实施问题](../.scratch/skill-links/issues/01-links-cli.md)。
+
+领域术语见 [GLOSSARY.md](../GLOSSARY.md)。

@@ -118,6 +118,28 @@ python3 scripts/skills_factory.py sync prepare-skill-workbench --apply
 
 需要 Python 3.10+，无需第三方依赖。仅识别 `workbench/<工作区>/drafts/<技能名>/SKILL.md`；不猜测历史材料的发布源，不删除无对应发布源的存量技能，也不更新 Agent 发现副本。完整规则、安全边界、恢复说明及测试命令见 [CLI 使用说明](docs/skills-factory-cli.md)。
 
+## 管理跨仓库 Skill 软链接
+
+使用同一个 CLI 管理其它本地仓库中**指向本仓库 `skills/<技能名>/` 的软链接**。按 Skill 独立创建，支持批量操作，不复制内容、不自动同步工作台。以下路径请替换为实际使用方仓库路径。
+
+```bash
+# 展示全部已登记链接位置，或检查指定仓库的默认位置
+python3 scripts/skills_factory.py links list
+python3 scripts/skills_factory.py links list --repo /path/to/project
+
+# 预览批量创建；显式 --apply 才写入
+python3 scripts/skills_factory.py links add --repo /path/to/project merge-docs external-writing
+python3 scripts/skills_factory.py links add --repo /path/to/project merge-docs external-writing --apply
+
+# 移除软链接，不删除被指向的 Skill；不传 --apply 则只预览
+python3 scripts/skills_factory.py links remove --repo /path/to/project merge-docs --apply
+
+# 只取消位置登记，保留所有链接
+python3 scripts/skills_factory.py links forget --repo /path/to/project --apply
+```
+
+默认位置为使用方仓库的 `.agents/skills/`，可通过 `--skills-dir .claude/skills` 等内部相对目录覆盖。`add/remove` 支持多名称或 `--all`；添加 `--all` 只选择当前 Skill，不自动跟随未来新增项。同名其它链接或真实内容不会被覆盖；登记表保存在本仓库的 `.skills-factory/registry.json`，不纳入 Git。来源校验、路径边界、悬空链接和失败恢复规则见 [CLI 使用说明](docs/skills-factory-cli.md#跨仓库-skill-软链接管理)。
+
 ## 创建新 Skill
 
 按 [workbench 使用说明](workbench/README.md) 从 [workbench/_template/](workbench/_template/) 复制专用工作区，再在其 `BRIEF.md` 定义本次任务的目标、允许使用的上下文和验收标准。模板中的 `AGENTS.md` 默认隔离其他 skill 的上下文；验收后权威源码仍保留在 `workbench/<skill-name>/drafts/<skill-name>/`，不自动迁入或同步到派生目录。
