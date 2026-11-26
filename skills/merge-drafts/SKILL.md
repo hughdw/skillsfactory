@@ -1,6 +1,8 @@
 ---
-name: merge-drafts-v1.1
+name: merge-drafts
 description: 多稿合并技能。将 2 份或以上草稿、提纲或候选成文稿合并为一份结构统一、风格一致的高质量成稿。当用户要求“合并稿子”、“合稿”、“merge drafts”、“把这几篇合成一篇”、“综合多版草稿”或需要从多个候选版本中产出一版最终稿时使用此技能。
+metadata:
+  version: "0.1.0"
 ---
 
 # 多稿合并技能
