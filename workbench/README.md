@@ -5,11 +5,11 @@
 ## 权威来源与派生副本
 
 - 已纳入工作台维护的 skill，以对应的 `workbench/<skill-name>/` 工作区为唯一权威来源。创建、编辑和删除这些 skill 时，只操作对应工作区中的文件。
-- `skills/<skill-name>/` 与 `.agents/skills/<skill-name>/` 只可作为派生副本，不得直接创建、编辑或删除。
+- `skills/<skill-name>/` 与 `.agents/skills/<skill-name>/` 只可作为派生副本；普通维护中不得直接创建、编辑或删除，手工调整须经用户单独明确授权。
 - 将权威版本同步到派生目录属于独立操作，必须由用户明确授权并通过约定的同步流程执行；普通的 skill 创建、编辑或验收不隐含同步授权。
 - 派生副本与工作台不一致时，以 `workbench/` 为准，不得通过反向修改工作台来迁就派生副本。
 
-同步入口为 `python3 scripts/skills_factory.py sync <技能名...>`（从仓库根目录运行的示例）。默认只预览，显式传入 `--apply` 才执行；`--all` 可选择全部标准发布包。该命令目前仅同步到 `skills/`，不更新 `.agents/skills/`；具体规则见 [CLI 使用说明](../docs/skills-factory-cli.md)。派生副本不在普通维护中手工修补，单独明确授权的调整除外。
+同步命令、范围和安全边界见 [CLI 使用说明](../docs/skills-factory-cli.md)。
 
 对于尚无对应标准工作区的存量技能，应先经用户确认其源码来源，再将源码纳入 `workbench/<skill-name>/drafts/<skill-name>/`，之后按同一权威来源约定维护。
 
