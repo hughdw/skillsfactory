@@ -90,7 +90,7 @@
 
 | 技能 | 中文 | 简要说明 | 适用场景 | 标签 | 备注 |
 | --- | --- | --- | --- | --- | --- |
-| [prepare-skill-workbench](skills/prepare-skill-workbench/) | 技能工作区准备 | 为新 skill 澄清任务边界并初始化隔离工作区。 | 在编写候选 skill 前确认简报、复制模板并准备独立工作区。 | `SkillsFactory` | |
+| [prepare-skill-workbench](skills/prepare-skill-workbench/) | 技能工作区准备 | 为新 skill 澄清任务边界并初始化隔离工作区。 | 在编写候选 skill 前，确认简报、复制模板并准备独立工作区。 | `SkillsFactory` | |
 
 ## 使用方式
 
@@ -142,4 +142,4 @@ python3 scripts/skills_factory.py links forget --repo /path/to/project --apply
 
 ## 创建新 Skill
 
-按 [workbench 使用说明](workbench/README.md) 从 [workbench/_template/](workbench/_template/) 复制专用工作区，再在其 `BRIEF.md` 定义本次任务的目标、允许使用的上下文和验收标准。模板中的 `AGENTS.md` 默认隔离其他 skill 的上下文；验收后权威源码仍保留在 `workbench/<skill-name>/drafts/<skill-name>/`，不自动迁入或同步到派生目录。
+按 [workbench 使用说明](workbench/README.md) ，从 [workbench/_template/](workbench/_template/) 复制专用工作区，再在其 `BRIEF.md` 定义本次任务的目标、允许使用的上下文和验收标准。模板中的 `AGENTS.md` 默认隔离其他 skill 的上下文；验收后权威源码仍保留在 `workbench/<skill-name>/drafts/<skill-name>/`，不自动迁入或同步到派生目录。
