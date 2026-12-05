@@ -36,6 +36,14 @@ _Avoid_：默认发布、验收即发布
 位于使用方仓库、指向指定 Skill 派生副本的符号链接，不是 Skill 内容的副本或独立维护来源。
 _Avoid_：Skill 引用、复制安装、另一份源码
 
+**共享技能目录（Shared Skills Directory）**：
+使用方仓库内集中存放 Skill 软链接、供该仓库的多个 Agent 发现同一组 Skill 的目录。
+_Avoid_：技能源目录、用户级技能目录
+
+**Agent 技能目录链接（Agent Skills Directory Symlink）**：
+使用方仓库内从某个 Agent 的技能发现入口指向共享技能目录的符号链接。
+_Avoid_：单个 Skill 软链接
+
 **链接位置（Link Location）**：
 由使用方仓库及其内部一个存放 Skill 软链接的目录共同确定的位置；同一仓库可以有多个链接位置。
 _Avoid_：引用位置、链接指向的 Skill 目录

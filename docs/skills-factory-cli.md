@@ -1,10 +1,10 @@
 # SkillsFactory CLI
 
-CLI 提供两组手动触发、一次性退出的命令：`sync` 将工作台中的权威发布包单向同步到 `skills/`；`links` 管理其它仓库中指向 `skills/` 下 Skill 的软链接。本页说明命令行为、安全边界和恢复方式；工作台维护与派生副本的授权规则见 [Workbench](../workbench/README.md#权威来源与派生副本)。
+`sync` 将工作台中的权威发布包单向同步到 `skills/`。`links` 管理其它仓库中指向 `skills/` 下 Skill 的软链接。`agent-links` 管理目标仓库内的 Agent 技能目录链接。工作台维护与派生副本的授权规则见 [Workbench](../workbench/README.md#权威来源与派生副本)。
 
 ## 环境与运行
 
-需要 Python 3.10 或更新版本，无第三方依赖，无需安装。入口按自身所在位置定位仓库，不按当前工作目录定位。
+需要 Python 3.10 或更新版本，无需安装 Python 依赖。`sync` 和 `links` 从脚本所在位置定位 SkillsFactory。`agent-links` 省略 `--repo` 时使用已安装的 Git 从当前工作目录定位目标仓库。
 
 ```bash
 # 查看帮助
@@ -191,6 +191,32 @@ python3 scripts/skills_factory.py links forget --repo /path/to/project --apply
 执行异常时尝试恢复已触及的链接及登记表，并只移除本次新建且仍为空的目录。不会递归清理使用方目录；恢复时遇到其它内容也不会强制覆盖。恢复失败时返回 1，报告未完成事项和保留资料路径。写入或恢复中断时保留资料，不声称已自动回滚。正常完成或成功回滚后清理本次恢复资料。
 
 不要并发运行写操作或同时修改相关路径。对断电、强制终止及其它进程修改不承诺自动恢复。恢复资料位于系统临时目录，可能被系统清理；遇到异常应及时检查实际链接和登记表，必要时先保存恢复资料。工具不自动处理此前残留事务。
+
+## Agent 技能目录链接管理
+
+使用方仓库的 `.agents/skills` 是共享技能目录。Codex 和 Antigravity 直接发现其中的技能，Claude Code 可通过 `.claude/skills → ../.agents/skills` 发现同一组技能。在其它仓库，使用 `links add` 和 `links remove` 管理共享目录里的单个 Skill 软链接。SkillsFactory 自身的 `.agents/skills` 继续按仓库的派生副本约定维护。
+
+```bash
+# 检查当前 Git 仓库或显式指定的仓库
+python3 /path/to/SkillsFactory/scripts/skills_factory.py agent-links list
+python3 scripts/skills_factory.py agent-links list --repo /path/to/project
+
+# 预览并接入 Claude Code
+python3 scripts/skills_factory.py agent-links add claude-code --repo /path/to/project
+python3 scripts/skills_factory.py agent-links add claude-code --repo /path/to/project --apply
+
+# 向共享技能目录添加一个 Skill
+python3 scripts/skills_factory.py links add --repo /path/to/project merge-docs --apply
+
+# 只解除 Claude Code 的目录链接
+python3 scripts/skills_factory.py agent-links remove claude-code --repo /path/to/project --apply
+```
+
+- `--repo` 接受已存在的目录。省略时从当前目录定位 Git 工作树根，也可在 SkillsFactory 自身使用。定位失败时可显式指定目标目录。`list` 显示共享技能目录及三个 Agent 的状态，区分缺失、有效、悬空和冲突。检查顺利完成时返回 `0`，包括发现冲突的情况。
+- `add` 和 `remove` 每次接受一个 Agent，名称为 `claude-code`、`codex` 或 `antigravity`。默认只预览，传 `--apply` 才执行文件系统变更。对 Codex 和 Antigravity，这两个操作都只说明它们如何发现技能，返回 `0`。它们会继续直接读取共享技能目录。
+- Claude Code 的 `add` 按需创建共享技能目录和目录链接。直接指向共享技能目录的绝对路径或规范相对路径都可识别，已有有效链接会保留。对于正确指向但悬空的链接，只补建共享技能目录。`remove` 只解除正确指向的链接，包括悬空链接。共享技能目录、技能内容及父目录均保留。
+- `.claude/skills` 已有真实内容或指向别处时，写操作报告冲突并保留原路径。`.agents/skills` 及 `.agents`、`.claude` 须为真实目录或缺失。`list` 报告这些路径的冲突，Claude Code 的写操作遇到冲突时返回 `2`。Codex 和 Antigravity 的 `add`、`remove` 不检查这些入口，目录状态可通过 `list` 查看。
+- 写入前重新校验路径。创建失败时返回 `1`，按逆序尝试清理本次新建且仍为空的目录，并报告未能清理的路径。状态直接取自目标仓库，`agent-links` 不使用链接登记表。
 
 ## 退出码
 

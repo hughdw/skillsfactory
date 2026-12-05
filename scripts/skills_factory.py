@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 from dataclasses import dataclass
@@ -449,18 +450,23 @@ def display(value: object) -> str:
     return json.dumps(str(value), ensure_ascii=False)
 
 
+def normalize_repo_path(repo: str, *, resolve: bool = True) -> Path:
+    if "\x00" in repo:
+        raise SyncError("路径不能包含空字符")
+    try:
+        path = Path(repo).expanduser()
+        return path.resolve() if resolve else Path(os.path.abspath(path))
+    except (ValueError, RuntimeError) as error:
+        raise SyncError(f"无效的仓库路径：{repo!r}：{error}") from error
+
+
 def link_location(repo: str, directory: str, *, resolve_repo: bool = True) -> LinkLocation:
     if "\x00" in repo + directory:
         raise SyncError("路径不能包含空字符")
     relative = Path(directory)
     if relative.is_absolute() or relative == Path('.') or '..' in relative.parts:
         raise SyncError("--skills-dir 必须是仓库内部的非空相对目录，不接受 ..")
-    path = Path(repo).expanduser()
-    try:
-        normalized = path.resolve() if resolve_repo else Path(os.path.abspath(path))
-    except (ValueError, RuntimeError) as error:
-        raise SyncError(f"无效的仓库路径：{repo!r}：{error}") from error
-    return LinkLocation(normalized, relative)
+    return LinkLocation(normalize_repo_path(repo, resolve=resolve_repo), relative)
 
 
 def check_link_location(root: Path, location: LinkLocation, *, require_repo: bool) -> bool:
@@ -544,15 +550,18 @@ def link_text(path: Path) -> str | None:
     return os.readlink(path)
 
 
-def owns_link(root: Path, path: Path, text: str) -> bool:
-    """Only direct lexical targets count. Never resolve chained links as ownership."""
-    expected = root / 'skills' / path.name
+def points_to_path(path: Path, text: str, expected: Path) -> bool:
+    """Compare direct targets without resolving chained links."""
     # Accept normal absolute or canonical relative targets, not a path through
     # another symlink, nor a path whose intermediate '..' could hide one.
     target = Path(text)
     if target.is_absolute():
         return '..' not in target.parts and target == expected
     return target == Path(os.path.relpath(expected, path.parent))
+
+
+def owns_link(root: Path, path: Path, text: str) -> bool:
+    return points_to_path(path, text, root / 'skills' / path.name)
 
 
 def link_status(root: Path, path: Path) -> tuple[str, str]:
@@ -813,8 +822,168 @@ def apply_link_plan(root: Path, plan: LinkPlan) -> None:
                 print(f'警告：恢复资料清理失败 {transaction}：{error}', file=sys.stderr)
 
 
+SHARED_SKILLS_DIR = Path('.agents/skills')
+CLAUDE_SKILLS_DIR = Path('.claude/skills')
+AGENTS = ('claude-code', 'codex', 'antigravity')
+
+
+def agent_links_repo(repo: str | None) -> Path:
+    if repo is None:
+        try:
+            result = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True)
+        except FileNotFoundError as error:
+            raise SyncError('自动定位仓库需要 Git，请显式指定 --repo PATH') from error
+        if result.returncode != 0 or not result.stdout:
+            raise SyncError('无法从当前目录定位 Git 仓库根，请显式指定 --repo PATH')
+        repo = os.fsdecode(result.stdout.removesuffix(b'\n'))
+    root = normalize_repo_path(repo)
+    require_directory(root)
+    return root
+
+
+def missing_agent_directories(repo: Path, relative: Path) -> list[Path]:
+    """Check directory components from the repository root without following links."""
+    missing = []
+    path = repo
+    for part in relative.parts:
+        path /= part
+        info = path_stat(path)
+        if info is None:
+            missing.append(path)
+        elif not stat.S_ISDIR(info.st_mode):
+            raise SyncError(f'目录冲突，需要实际目录：{display(path)}')
+    return missing
+
+
+def claude_link_state(repo: Path) -> tuple[list[Path], str | None]:
+    missing = missing_agent_directories(repo, CLAUDE_SKILLS_DIR.parent)
+    if missing:
+        return missing, None
+    path = repo / CLAUDE_SKILLS_DIR
+    info = path_stat(path)
+    if info is None:
+        return missing, None
+    if not stat.S_ISLNK(info.st_mode):
+        raise SyncError(f'入口冲突，已有真实目录或文件：{display(path)}')
+    target = os.readlink(path)
+    if not points_to_path(path, target, repo / SHARED_SKILLS_DIR):
+        raise SyncError(f'入口冲突，链接指向其它位置：{display(path)} → {display(target)}')
+    return missing, target
+
+
+def list_agent_links(repo: Path) -> None:
+    shared = repo / SHARED_SKILLS_DIR
+    print(f'目标仓库 {display(repo)}')
+    try:
+        shared_status = '缺失' if missing_agent_directories(repo, SHARED_SKILLS_DIR) else '有效目录'
+    except SyncError as error:
+        shared_status = str(error)
+    print(f'共享技能目录 {display(shared)}：{shared_status}')
+
+    try:
+        _, target = claude_link_state(repo)
+        if target is None:
+            claude_status = '缺失'
+        elif shared_status == '缺失':
+            claude_status = '悬空链接'
+        elif shared_status == '有效目录':
+            claude_status = '有效链接'
+        else:
+            claude_status = '冲突，共享技能目录不可用'
+        if target is not None:
+            claude_status += f' → {display(target)}'
+    except SyncError as error:
+        claude_status = str(error)
+    print(f'  claude-code {display(repo / CLAUDE_SKILLS_DIR)}：{claude_status}')
+    for agent in AGENTS[1:]:
+        print(f'  {agent} 直接读取共享技能目录：{shared_status}')
+
+
+def plan_claude_link(repo: Path, operation: str) -> tuple[list[Path], str | None]:
+    require_directory(repo)
+    if repo.resolve() != repo:
+        raise SyncError(f'仓库路径被软链接重定向：{display(repo)}')
+    shared_missing = missing_agent_directories(repo, SHARED_SKILLS_DIR)
+    claude_missing, target = claude_link_state(repo)
+    return (shared_missing + claude_missing if operation == 'add' else []), target
+
+
+def apply_claude_link(repo: Path, operation: str, directories: list[Path],
+                      target: str | None) -> None:
+    if plan_claude_link(repo, operation) != (directories, target):
+        raise SyncError('执行前目录或链接状态发生变化，请重新运行')
+    link = repo / CLAUDE_SKILLS_DIR
+    if operation == 'remove':
+        if target is not None:
+            link.unlink()
+        return
+
+    created: list[tuple[Path, os.stat_result]] = []
+    try:
+        for directory in directories:
+            if missing_agent_directories(repo, directory.parent.relative_to(repo)):
+                raise SyncError(f'执行期间父目录已消失：{display(directory.parent)}')
+            directory.mkdir()
+            created.append((directory, directory.lstat()))
+        if plan_claude_link(repo, operation) != ([], target):
+            raise SyncError('执行期间目录或链接状态发生变化，请重新运行')
+        if target is None:
+            link.symlink_to(os.path.relpath(repo / SHARED_SKILLS_DIR, link.parent),
+                            target_is_directory=True)
+    except (OSError, SyncError, KeyboardInterrupt) as error:
+        failures = []
+        for directory, original in reversed(created):
+            try:
+                require_directory(repo)
+                if repo.resolve() != repo or missing_agent_directories(repo, directory.relative_to(repo)):
+                    raise SyncError('目录路径已发生变化')
+                if not os.path.samestat(original, directory.lstat()):
+                    raise SyncError('目录已被替换')
+                directory.rmdir()
+            except (OSError, SyncError) as recovery_error:
+                failures.append(f'{display(directory)}：{recovery_error}')
+        message = f'创建失败：{error or "操作中断"}'
+        if failures:
+            message += '\n恢复未完成，以下目录未能清理：\n' + '\n'.join(failures)
+        raise ApplyError(message) from error
+
+
+def run_agent_links(args: argparse.Namespace) -> None:
+    repo = agent_links_repo(args.repo)
+    if args.operation == 'list':
+        list_agent_links(repo)
+        return
+    if args.agent != 'claude-code':
+        if args.operation == 'add':
+            print(f'{args.agent} 直接读取 .agents/skills。可使用 links add 向共享技能目录添加 Skill。')
+        else:
+            print(f'{args.agent} 仍会直接读取 .agents/skills。此命令无法单独关闭其技能发现。')
+        return
+
+    directories, target = plan_claude_link(repo, args.operation)
+    link = repo / CLAUDE_SKILLS_DIR
+    print(f'目标仓库 {display(repo)}')
+    for directory in directories:
+        print(f'  创建目录 {display(directory)}')
+    if args.operation == 'add' and target is None:
+        relative = os.path.relpath(repo / SHARED_SKILLS_DIR, link.parent)
+        print(f'  创建软链接 {display(link)} → {display(relative)}')
+    elif args.operation == 'remove' and target is not None:
+        print(f'  移除软链接 {display(link)}')
+    elif directories:
+        print(f'  保留现有软链接 {display(link)} → {display(target)}')
+    else:
+        print('无须变更。')
+        return
+    if args.apply:
+        apply_claude_link(repo, args.operation, directories, target)
+        print('执行完成。')
+    else:
+        print('仅预览，未写入。确认后添加 --apply 重新运行。')
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="SkillsFactory：发布同步与跨仓库 Skill 软链接管理。")
+    parser = argparse.ArgumentParser(description="SkillsFactory：发布同步、Skill 软链接和 Agent 技能目录链接管理。")
     commands = parser.add_subparsers(dest="command", required=True)
     sync = commands.add_parser("sync", help="workbench 发布包 → skills（默认只预览）")
     sync.add_argument("names", nargs="*", metavar="技能名", help="一个或多个发布包目录名")
@@ -832,7 +1001,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             sub.add_argument("--all", action="store_true", dest="all_skills")
         if operation != "list":
             sub.add_argument("--apply", action="store_true", help="明确授权写入；默认只预览")
+    agent_links = commands.add_parser('agent-links', help='管理仓库内的 Agent 技能目录链接')
+    agent_operations = agent_links.add_subparsers(dest='operation', required=True)
+    for operation, help_text in (('list', '展示 Agent 技能目录状态'),
+                                 ('add', '接入共享技能目录'), ('remove', '解除目录链接')):
+        sub = agent_operations.add_parser(operation, help=help_text)
+        sub.add_argument('--repo', help='目标仓库根路径，默认从当前目录定位 Git 仓库根')
+        if operation != 'list':
+            sub.add_argument('agent', choices=AGENTS)
+            sub.add_argument('--apply', action='store_true', help='明确授权写入；默认只预览')
     args = parser.parse_args(argv)
+    if args.command == 'agent-links':
+        return args
     if args.command == "links":
         if args.operation == "list" and args.skills_dir is not None and args.repo is None:
             parser.error("--skills-dir 必须同时指定 --repo")
@@ -849,6 +1029,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     root = Path(__file__).resolve().parent.parent
     try:
+        if args.command == 'agent-links':
+            run_agent_links(args)
+            return 0
         if args.command == "links":
             if args.operation == "list":
                 list_links(root, args.repo, args.skills_dir)
