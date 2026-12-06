@@ -40,6 +40,18 @@ _Avoid_：Skill 引用、复制安装、另一份源码
 使用方仓库内集中存放 Skill 软链接、供该仓库的多个 Agent 发现同一组 Skill 的目录。
 _Avoid_：技能源目录、用户级技能目录
 
+**用户级技能目录（User-Level Skills Directory）**：
+供一个或多个 Agent 在当前用户的各个项目中发现 Skill 的安装目录。
+_Avoid_：共享技能目录、全局技能库
+
+**全局技能库（Global Skills Library）**：
+SkillsFactory 仓库中集中存放从用户级技能目录迁入的 Skill 的位置。
+_Avoid_：共享技能目录、Agent 安装目录
+
+**全局 Skill 软链接（Global Skill Symlink）**：
+位于用户级技能目录中，直接指向全局技能库内某个 Skill 的符号链接。
+_Avoid_：Agent 技能目录链接、Skill 派生副本
+
 **Agent 技能目录链接（Agent Skills Directory Symlink）**：
 使用方仓库内从某个 Agent 的技能发现入口指向共享技能目录的符号链接。
 _Avoid_：单个 Skill 软链接

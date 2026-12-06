@@ -140,6 +140,20 @@ python3 scripts/skills_factory.py links forget --repo /path/to/project --apply
 
 默认位置为使用方仓库的 `.agents/skills/`，可通过 `--skills-dir .claude/skills` 等内部相对目录覆盖。`add/remove` 支持多名称或 `--all`；添加 `--all` 只选择当前 Skill，不自动跟随未来新增项。同名其它链接或真实内容不会被覆盖；登记表保存在本仓库的 `.skills-factory/registry.json`，不纳入 Git。来源校验、路径边界、悬空链接和失败恢复规则见 [CLI 使用说明](docs/skills-factory-cli.md#跨仓库-skill-软链接管理)。
 
+## 管理用户级 Skill
+
+`global-skills` 盘点 Claude Code、Codex 和 Antigravity 的用户级技能目录。可以选中实体 Skill 迁入本仓库的 `global-skills/`，在原位回链，再按需为其他 Agent 创建链接。全局技能库受 Git 忽略。
+
+```bash
+python3 scripts/skills_factory.py global-skills list
+python3 scripts/skills_factory.py global-skills move --from ~/.claude/skills foo
+python3 scripts/skills_factory.py global-skills link add foo --agent claude-code --agent codex
+python3 scripts/skills_factory.py global-skills uninstall foo --agent claude-code
+python3 scripts/skills_factory.py global-skills link replace foo --agent claude-code
+```
+
+卸载和替换会把实体 Skill 备份到 `.skills-factory/global-skill-backups/`。写入命令默认预览，确认后追加 `--apply`。Agent 目录映射由 [默认配置](config/global-skills.json) 管理。完整命令和自定义配置见 [CLI 使用说明](docs/skills-factory-cli.md#全局技能管理)。
+
 ## 创建新 Skill
 
 按 [workbench 使用说明](workbench/README.md) ，从 [workbench/_template/](workbench/_template/) 复制专用工作区，再在其 `BRIEF.md` 定义本次任务的目标、允许使用的上下文和验收标准。模板中的 `AGENTS.md` 默认隔离其他 skill 的上下文；验收后权威源码仍保留在 `workbench/<skill-name>/drafts/<skill-name>/`，不自动迁入或同步到派生目录。

@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import ctypes
+import errno
 import hashlib
 import json
 import os
@@ -14,6 +16,8 @@ import stat
 import subprocess
 import sys
 import tempfile
+import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 
 
@@ -982,6 +986,492 @@ def run_agent_links(args: argparse.Namespace) -> None:
         print('仅预览，未写入。确认后添加 --apply 重新运行。')
 
 
+@dataclass(frozen=True)
+class GlobalAgent:
+    directory: Path
+    scan: tuple[Path, ...]
+
+
+def global_directory(value: str) -> Path:
+    if not isinstance(value, str) or not value or '\x00' in value:
+        raise SyncError('用户级技能目录必须是路径字符串')
+    try:
+        path = Path(value).expanduser()
+        if not path.is_absolute():
+            raise SyncError(f'用户级技能目录需要绝对路径或 ~/ 路径：{display(value)}')
+        return path.resolve()
+    except (RuntimeError, OSError) as error:
+        raise SyncError(f'无法解析用户级技能目录 {display(value)}：{error}') from error
+
+
+def global_directory_key(path: Path) -> Path | tuple[int, int]:
+    try:
+        info = path_stat(path)
+    except OSError:
+        return path  # The inventory or write preflight reports inaccessible paths.
+    if info is not None and stat.S_ISDIR(info.st_mode):
+        return info.st_dev, info.st_ino
+    return path
+
+
+def read_global_agents(root: Path, config: str | None) -> dict[str, GlobalAgent]:
+    path = Path(config) if config is not None else root / 'config' / 'global-skills.json'
+    try:
+        def unique_keys(pairs):
+            result = {}
+            for key, value in pairs:
+                if key in result:
+                    raise ValueError(f'重复的键 {key!r}')
+                result[key] = value
+            return result
+
+        data = json.loads(path.expanduser().read_text(encoding='utf-8'), object_pairs_hook=unique_keys)
+        if not isinstance(data, dict) or set(data) != {'agents'} or not isinstance(data['agents'], dict):
+            raise ValueError('需要 agents 对象')
+        agents = {}
+        directories = {}
+        for name, record in data['agents'].items():
+            if not name or name.startswith('-') or any(char.isspace() for char in name) or '\x00' in name:
+                raise ValueError(f'无效的 Agent 标识符 {name!r}')
+            if not isinstance(record, dict) or set(record) not in ({'directory'}, {'directory', 'scan'}):
+                raise ValueError(f'{name!r} 需要 directory，可选 scan')
+            scan = record.get('scan', [])
+            if not isinstance(scan, list):
+                raise ValueError(f'{name!r} 的 scan 必须是路径数组')
+            paths = []
+            for raw in [record['directory'], *scan]:
+                directory = global_directory(raw)
+                for managed in (root / 'global-skills', root / 'workbench', root / 'skills'):
+                    if (directory.is_relative_to(managed) or managed.is_relative_to(directory)
+                            or global_directory_key(directory) == global_directory_key(managed)):
+                        raise SyncError(f'用户级目录与 SkillsFactory 管理目录重叠：{display(directory)}')
+                paths.append(directories.setdefault(global_directory_key(directory), directory))
+            agents[name] = GlobalAgent(paths[0], tuple(dict.fromkeys(paths)))
+        return agents
+    except (OSError, RuntimeError, ValueError, SyncError) as error:
+        raise SyncError(f'全局技能配置无效 {display(path)}：{error}') from error
+
+
+def configured_global_directory(value: str, directories: dict[Path, list[str]]) -> Path:
+    key = global_directory_key(global_directory(value))
+    for directory in directories:
+        if global_directory_key(directory) == key:
+            return directory
+    raise SyncError(f'目录未在全局技能配置中登记：{display(value)}')
+
+
+def missing_global_directories(path: Path) -> list[Path]:
+    anchor = Path(path.anchor)
+    return missing_agent_directories(anchor, path.relative_to(anchor))
+
+
+def global_skill_info(path: Path) -> os.stat_result | None:
+    info = path_stat(path)
+    if info is not None and stat.S_ISDIR(info.st_mode):
+        document = path_stat(path / 'SKILL.md')
+        if document is not None and stat.S_ISREG(document.st_mode):
+            return info
+    return None
+
+
+def print_global_directory(directory: Path, library: Path, *, inventory: bool) -> None:
+    try:
+        if missing_global_directories(directory):
+            print('  目录不存在')
+            return
+        shown = False
+        for path in sorted(directory.iterdir()):
+            if inventory and path.is_symlink():
+                text = os.readlink(path)
+                kind = '库内' if points_to_path(path, text, library / path.name) else '外部'
+                try:
+                    status = '有效链接' if global_skill_info(path.resolve(strict=True)) else '目标不是 Skill'
+                except (FileNotFoundError, NotADirectoryError):
+                    status = '悬空链接'
+                except (RuntimeError, OSError) as error:
+                    status = f'目标无法检查（{error}）'
+                print(f'  {kind}{status} {display(path.name)} → {display(text)}')
+            elif global_skill_info(path):
+                print(f'  {"实体 Skill" if inventory else "库内 Skill"} {display(path.name)}')
+            else:
+                continue
+            shown = True
+        if not shown:
+            print('  没有 Skill 条目')
+    except (SyncError, OSError) as error:
+        print(f'  目录无法盘点：{error}')
+
+
+@dataclass(frozen=True)
+class GlobalMove:
+    source: Path
+    target: Path
+    info: os.stat_result | None  # None means no directory needs to move.
+
+
+def check_global_skill_scope(path: Path, directories: dict[Path, list[str]]) -> None:
+    if any(directory.is_relative_to(path) for directory in directories):
+        raise SyncError(f'技能路径包含已配置的用户级目录：{display(path)}')
+
+
+def plan_global_move(source: Path, target: Path, directories: dict[Path, list[str]]) -> GlobalMove:
+    missing_global_directories(source.parent)
+    missing_global_directories(target.parent)
+    check_global_skill_scope(source, directories)
+    info = path_stat(source)
+    if (info is not None and stat.S_ISLNK(info.st_mode)
+            and points_to_path(source, os.readlink(source), target) and global_skill_info(target)):
+        return GlobalMove(source, target, None)
+    if path_stat(target) is not None:
+        raise SyncError(f'库内同名位置已占用：{display(source)} → {display(target)}')
+    info = global_skill_info(source)
+    if info is None:
+        raise SyncError(f'迁入来源需要实体 Skill 目录及普通文件 SKILL.md：{display(source)}')
+    return GlobalMove(source, target, info)
+
+
+def rename_exclusive(source: Path, target: Path) -> None:
+    """Move a directory without replacing an entry created after preflight."""
+    if os.name == 'nt':
+        os.rename(source, target)
+        return
+    libc = ctypes.CDLL(None, use_errno=True)
+    if sys.platform == 'darwin':
+        result = libc.renamex_np(os.fsencode(source), os.fsencode(target), 0x00000004)  # RENAME_EXCL
+    elif sys.platform.startswith('linux') and hasattr(libc, 'renameat2'):
+        # AT_FDCWD and RENAME_NOREPLACE from the Linux renameat2 interface.
+        result = libc.renameat2(-100, os.fsencode(source), -100, os.fsencode(target), 1)
+    else:
+        raise OSError(errno.ENOTSUP, '当前平台不支持安全的目录迁移', str(target))
+    if result != 0:
+        code = ctypes.get_errno()
+        raise OSError(code, os.strerror(code), str(source), None, str(target))
+
+
+def check_moved_skill(path: Path, original: os.stat_result) -> None:
+    missing_global_directories(path.parent)
+    current = path_stat(path)
+    if current is None or not os.path.samestat(original, current):
+        raise SyncError(f'技能目录已消失或被替换：{display(path)}')
+
+
+def back_link(move: GlobalMove, moved_info: os.stat_result) -> None:
+    missing_global_directories(move.source.parent)
+    check_moved_skill(move.target, moved_info)
+    move.source.symlink_to(move.target, target_is_directory=True)
+
+
+def restore_global_move(move: GlobalMove, original: Path, error: BaseException) -> None:
+    try:
+        check_moved_skill(original, move.info)
+        missing_global_directories(move.source.parent)
+        rename_exclusive(original, move.source)
+    except (SyncError, OSError) as recovery:
+        raise ApplyError(f'{error or "操作中断"}\n恢复失败：{recovery}。'
+                         f'请检查技能目录 {display(original)} 和 {display(move.target)}') from error
+
+
+def copy_global_move(move: GlobalMove, finish: Callable[[GlobalMove, os.stat_result], None] | None) -> None:
+    """Stage both sides until the move and any follow-up write succeed."""
+    source, target = move.source, move.target
+    backup = Path(tempfile.mkdtemp(prefix='.skills-factory-move-', dir=source.parent))
+    original = backup / source.name
+    try:
+        with tempfile.TemporaryDirectory(prefix='.skills-factory-move-', dir=target.parent) as staging:
+            copy = Path(staging) / target.name
+            check_moved_skill(source, move.info)
+            rename_exclusive(source, original)
+            published = False
+            try:
+                shutil.copytree(original, copy, symlinks=True)
+                copied_info = copy.lstat()
+                check_moved_skill(original, move.info)
+                missing_global_directories(target.parent)
+                rename_exclusive(copy, target)
+                published = True
+                if finish is not None:
+                    finish(move, copied_info)
+            except (SyncError, OSError, KeyboardInterrupt) as error:
+                restore_global_move(move, original, error)
+                if published:
+                    try:
+                        check_moved_skill(target, copied_info)
+                        rename_exclusive(target, copy)
+                    except (SyncError, OSError) as cleanup:
+                        raise ApplyError(f'{error or "操作中断"}\n已恢复来源 {display(source)}，'
+                                         f'请检查库内副本 {display(target)}：{cleanup}') from error
+                raise ApplyError(f'{error or "操作中断"}\n已恢复来源 {display(source)}') from error
+            try:
+                check_moved_skill(original, move.info)
+                shutil.rmtree(original)
+            except (SyncError, OSError) as error:
+                raise ApplyError(f'操作已完成，原目录暂存未能清理 {display(original)}。'
+                                 f'技能位置：{display(target)}：{error}') from error
+    finally:
+        try:
+            backup.rmdir()
+        except OSError:
+            pass  # Keep a backup if recovery or cleanup could not move it out.
+
+
+def create_global_directories(path: Path, mode: int = 0o777) -> None:
+    for directory in missing_global_directories(path):
+        if missing_global_directories(directory.parent):
+            raise SyncError(f'执行期间父目录已消失：{display(directory.parent)}')
+        directory.mkdir(mode=mode, exist_ok=True)
+    if missing_global_directories(path):
+        raise SyncError(f'执行期间目录已消失：{display(path)}')
+
+
+def apply_global_move(move: GlobalMove) -> None:
+    move_global_skill(move, back_link)
+
+
+def move_global_skill(move: GlobalMove, finish: Callable[[GlobalMove, os.stat_result], None] | None = None) -> None:
+    source, target = move.source, move.target
+    check_moved_skill(source, move.info)
+    create_global_directories(target.parent)
+    check_moved_skill(source, move.info)
+    try:
+        rename_exclusive(source, target)
+    except OSError as error:
+        if error.errno != errno.EXDEV:
+            raise
+        copy_global_move(move, finish)
+        return
+    if finish is not None:
+        try:
+            finish(move, move.info)
+        except (SyncError, OSError, KeyboardInterrupt) as error:
+            restore_global_move(move, target, error)
+            raise ApplyError(f'{error or "操作中断"}\n已恢复来源 {display(source)}') from error
+
+
+@dataclass(frozen=True)
+class GlobalLink:
+    path: Path
+    target: Path
+    before: str | None
+    change: bool
+
+
+def require_global_library_skill(target: Path) -> None:
+    if missing_global_directories(target.parent) or global_skill_info(target) is None:
+        raise SyncError(f'库内没有可用的 Skill：{display(target)}')
+
+
+def plan_global_link(action: str, path: Path, target: Path) -> GlobalLink:
+    missing_global_directories(path.parent)
+    if action == 'add':
+        require_global_library_skill(target)
+    try:
+        before = link_text(path)
+    except SyncError as error:
+        if action != 'add':
+            raise
+        raise SyncError(f'链接位置已被实体目录或文件占用：{display(path)}\n'
+                        f'预期链接：{display(path)} → {display(target)}\n'
+                        '如需将实体 Skill 备份到技能扫描范围之外并改用库内 Skill，'
+                        '请使用 global-skills link replace。') from error
+    if before is not None and not points_to_path(path, before, target):
+        raise SyncError(f'同名链接指向其它位置：{display(path)} → {display(before)}')
+    return GlobalLink(path, target, before, (before is None) == (action == 'add'))
+
+
+def apply_global_link(action: str, plan: GlobalLink) -> None:
+    if action == 'add':
+        create_global_directories(plan.path.parent)
+    if plan_global_link(action, plan.path, plan.target) != plan:
+        raise SyncError(f'执行期间链接状态发生变化：{display(plan.path)}')
+    if action == 'add':
+        plan.path.symlink_to(plan.target, target_is_directory=True)
+    else:
+        plan.path.unlink()
+
+
+def installed_skill_to_backup(path: Path, replacement: Path | None,
+                              directories: dict[Path, list[str]]) -> os.stat_result | None:
+    missing_global_directories(path.parent)
+    check_global_skill_scope(path, directories)
+    if replacement is not None:
+        require_global_library_skill(replacement)
+    info = global_skill_info(path)
+    if info is not None:
+        return info
+    existing = path_stat(path)
+    if replacement is None and existing is None:
+        return None
+    if (replacement is not None and existing is not None and stat.S_ISLNK(existing.st_mode)
+            and points_to_path(path, os.readlink(path), replacement)):
+        return None
+    raise SyncError(f'需要包含普通文件 SKILL.md 的实体 Skill：{display(path)}')
+
+
+def check_skill_backup_root(backups: Path, directories: dict[Path, list[str]]) -> None:
+    missing_global_directories(backups)
+    if any(backups.is_relative_to(path) or path.is_relative_to(backups) for path in directories):
+        raise SyncError(f'技能备份目录与用户级技能目录重叠：{display(backups)}')
+
+
+def run_skill_backups(backups: Path, installations: list[Path], library: Path, *,
+                      replace: bool, apply: bool, directories: dict[Path, list[str]]) -> int:
+    label = '替换' if replace else '卸载'
+    plans = []
+    unchanged = []
+    for path in installations:
+        replacement = library / path.name if replace else None
+        info = installed_skill_to_backup(path, replacement, directories)
+        if info is None:
+            unchanged.append(path)
+            continue
+        check_skill_backup_root(backups, directories)
+        backup = backups / uuid.uuid4().hex / path.name
+        plans.append((GlobalMove(path, backup, info), replacement))
+    for path in unchanged:
+        print(f'无须变更 {display(path)}')
+    for move, replacement in plans:
+        print(f'{label} {display(move.source)}')
+        print(f'  备份 {display(move.source)} → {display(move.target)}')
+        if replacement is not None:
+            print(f'  创建软链接 {display(move.source)} → {display(replacement)}')
+    if not apply:
+        print('仅预览，未写入。确认后添加 --apply 重新运行。')
+        return 0
+
+    def link_replacement(move: GlobalMove, info: os.stat_result) -> None:
+        check_moved_skill(move.target, info)
+        require_global_library_skill(library / move.source.name)
+        if missing_global_directories(move.source.parent):
+            raise SyncError(f'执行期间父目录已消失：{display(move.source.parent)}')
+        move.source.symlink_to(library / move.source.name, target_is_directory=True)
+
+    failed = False
+    for move, replacement in plans:
+        try:
+            if installed_skill_to_backup(move.source, replacement, directories) != move.info:
+                raise SyncError(f'执行期间实体 Skill 状态发生变化：{display(move.source)}')
+            check_skill_backup_root(backups, directories)
+            create_global_directories(backups, mode=0o700)
+            move.target.parent.mkdir(mode=0o700)
+            try:
+                move_global_skill(move, link_replacement if replacement is not None else None)
+            finally:
+                try:
+                    move.target.parent.rmdir()
+                except OSError:
+                    pass  # A retained backup keeps its directory.
+            print(f'已{label} {display(move.source)}，备份位置 {display(move.target)}')
+        except (SyncError, ApplyError, OSError) as error:
+            failed = True
+            print(f'{label}失败 {display(move.source)}：{error}', file=sys.stderr)
+    return int(failed)
+
+
+def run_global_skills(root: Path, args: argparse.Namespace) -> int:
+    agents = read_global_agents(root, args.config)
+    directories: dict[Path, list[str]] = {}
+    for name, agent in agents.items():
+        for path in agent.scan:
+            directories.setdefault(path, []).append(name)
+    library = root / 'global-skills'
+    if args.operation == 'list':
+        print(f'全局技能库 {display(library)}')
+        print_global_directory(library, library, inventory=False)
+        for path, names in directories.items():
+            print(f'用户级技能目录 {display(path)}（{", ".join(names)}）')
+            print_global_directory(path, library, inventory=True)
+        return 0
+
+    names = list(dict.fromkeys(args.names))
+    for name in names:
+        validate_skill_name(name)
+    if args.operation == 'move':
+        source = configured_global_directory(args.source, directories)
+        moves = [plan_global_move(source / name, library / name, directories) for name in names]
+        for move in moves:
+            if move.info is None:
+                print(f'已迁入并回链 {display(move.source)} → {display(move.target)}')
+            else:
+                print(f'迁入 {display(move.source)} → {display(move.target)}')
+                print(f'  原位回链 {display(move.source)} → {display(move.target)}')
+        if not args.apply:
+            print('仅预览，未写入。确认后添加 --apply 重新运行。')
+            return 0
+        failed = False
+        for move in moves:
+            try:
+                if plan_global_move(move.source, move.target, directories) != move:
+                    raise SyncError(f'执行期间迁入状态发生变化：{display(move.source)}')
+                if move.info is not None:
+                    apply_global_move(move)
+                    print(f'已迁入并回链 {display(move.source)} → {display(move.target)}')
+            except (SyncError, ApplyError, OSError) as error:
+                failed = True
+                print(f'迁入失败 {display(move.source)}：{error}', file=sys.stderr)
+        return int(failed)
+
+    if args.directory is not None:
+        destinations = [configured_global_directory(args.directory, directories)]
+    else:
+        for agent in args.agent:
+            if agent not in agents:
+                raise SyncError(f'未配置的 Agent：{display(agent)}')
+        destinations = list(dict.fromkeys(agents[agent].directory for agent in args.agent))
+    installations = [location / name for location in destinations for name in names]
+    if args.operation == 'uninstall' or args.action == 'replace':
+        return run_skill_backups(root / '.skills-factory' / 'global-skill-backups', installations,
+                                 library, replace=args.operation == 'link',
+                                 apply=args.apply, directories=directories)
+    plans = [plan_global_link(args.action, path, library / path.name) for path in installations]
+    label = '创建' if args.action == 'add' else '移除'
+    for plan in plans:
+        print(f'{label + "软链接" if plan.change else "无须变更"} '
+              f'{display(plan.path)} → {display(plan.target)}')
+    if not args.apply:
+        print('仅预览，未写入。确认后添加 --apply 重新运行。')
+        return 0
+    failed = False
+    for plan in plans:
+        if not plan.change:
+            continue
+        try:
+            apply_global_link(args.action, plan)
+            print(f'已{label}软链接 {display(plan.path)}')
+        except (SyncError, OSError) as error:
+            failed = True
+            print(f'{label}失败 {display(plan.path)}：{error}', file=sys.stderr)
+    return int(failed)
+
+
+def add_global_skills_parser(commands) -> None:
+    global_skills = commands.add_parser('global-skills', help='盘点、迁入和链接用户级 Skill')
+    global_skills.add_argument('--config', help='替代配置文件，默认 config/global-skills.json')
+    operations = global_skills.add_subparsers(dest='operation', required=True)
+    operations.add_parser('list', help='盘点用户级技能目录和全局技能库')
+    move = operations.add_parser('move', help='迁入实体 Skill 并原位回链')
+    move.add_argument('--from', dest='source', required=True, help='已配置的来源目录')
+    move.add_argument('names', nargs='+', metavar='技能名')
+    move.add_argument('--apply', action='store_true', help='明确授权写入；默认只预览')
+    uninstall = operations.add_parser('uninstall', help='备份并移除实体 Skill')
+    add_global_skill_selection(uninstall, allow_directory=True)
+    link = operations.add_parser('link', help='管理指向全局技能库的软链接')
+    actions = link.add_subparsers(dest='action', required=True)
+    for action, help_text in (('add', '创建软链接'), ('remove', '移除本库软链接'),
+                              ('replace', '备份实体 Skill 并原位创建软链接')):
+        sub = actions.add_parser(action, help=help_text)
+        add_global_skill_selection(sub, allow_directory=action != 'add')
+
+
+def add_global_skill_selection(parser: argparse.ArgumentParser, *, allow_directory: bool) -> None:
+    selection = parser.add_mutually_exclusive_group(required=True)
+    selection.add_argument('--agent', action='append', help='Agent 标识符，可重复')
+    if allow_directory:
+        selection.add_argument('--dir', dest='directory', help='一个已配置的用户级目录')
+    parser.set_defaults(directory=None)
+    parser.add_argument('names', nargs='+', metavar='技能名')
+    parser.add_argument('--apply', action='store_true', help='明确授权写入；默认只预览')
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="SkillsFactory：发布同步、Skill 软链接和 Agent 技能目录链接管理。")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -1010,8 +1500,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         if operation != 'list':
             sub.add_argument('agent', choices=AGENTS)
             sub.add_argument('--apply', action='store_true', help='明确授权写入；默认只预览')
+    add_global_skills_parser(commands)
     args = parser.parse_args(argv)
-    if args.command == 'agent-links':
+    if args.command in {'agent-links', 'global-skills'}:
         return args
     if args.command == "links":
         if args.operation == "list" and args.skills_dir is not None and args.repo is None:
@@ -1029,6 +1520,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     root = Path(__file__).resolve().parent.parent
     try:
+        if args.command == 'global-skills':
+            return run_global_skills(root, args)
         if args.command == 'agent-links':
             run_agent_links(args)
             return 0

@@ -223,3 +223,4 @@ temp/
 
 # SkillsFactory local machine state (not portable between machines)
 /.skills-factory/
+/global-skills/

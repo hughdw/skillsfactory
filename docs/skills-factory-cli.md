@@ -1,6 +1,6 @@
 # SkillsFactory CLI
 
-`sync` 将工作台中的权威发布包单向同步到 `skills/`。`links` 管理其它仓库中指向 `skills/` 下 Skill 的软链接。`agent-links` 管理目标仓库内的 Agent 技能目录链接。工作台维护与派生副本的授权规则见 [Workbench](../workbench/README.md#权威来源与派生副本)。
+`sync` 将工作台中的权威发布包单向同步到 `skills/`。`links` 管理其它仓库中指向 `skills/` 下 Skill 的软链接。`agent-links` 管理目标仓库内的 Agent 技能目录链接。`global-skills` 盘点用户级 Skill、将选中的 Skill 迁入全局技能库，并管理用户级软链接。工作台维护与派生副本的授权规则见 [Workbench](../workbench/README.md#权威来源与派生副本)。
 
 ## 环境与运行
 
@@ -218,6 +218,54 @@ python3 scripts/skills_factory.py agent-links remove claude-code --repo /path/to
 - `.claude/skills` 已有真实内容或指向别处时，写操作报告冲突并保留原路径。`.agents/skills` 及 `.agents`、`.claude` 须为真实目录或缺失。`list` 报告这些路径的冲突，Claude Code 的写操作遇到冲突时返回 `2`。Codex 和 Antigravity 的 `add`、`remove` 不检查这些入口，目录状态可通过 `list` 查看。
 - 写入前重新校验路径。创建失败时返回 `1`，按逆序尝试清理本次新建且仍为空的目录，并报告未能清理的路径。状态直接取自目标仓库，`agent-links` 不使用链接登记表。
 
+## 全局技能管理
+
+`global-skills/` 位于 SkillsFactory 仓库根目录，受 Git 忽略。它存放从用户级技能目录迁入的实体 Skill，独立于 `sync` 使用的 `workbench/` 和 `skills/`。从其他目录运行时，可用脚本绝对路径访问同一个全局技能库。
+
+```bash
+python3 scripts/skills_factory.py global-skills list
+python3 scripts/skills_factory.py global-skills move --from ~/.claude/skills foo bar
+python3 scripts/skills_factory.py global-skills move --from ~/.claude/skills foo bar --apply
+python3 scripts/skills_factory.py global-skills link add foo --agent claude-code --agent codex --apply
+python3 scripts/skills_factory.py global-skills link remove foo --agent codex --apply
+python3 scripts/skills_factory.py global-skills link remove foo --dir ~/.gemini/antigravity-cli/skills --apply
+python3 scripts/skills_factory.py global-skills uninstall foo --agent claude-code
+python3 scripts/skills_factory.py global-skills link replace foo --agent claude-code
+```
+
+### 配置 Agent 目录
+
+默认读取 [config/global-skills.json](../config/global-skills.json)。`agents` 对象的键是 `--agent` 使用的标识符。每项的 `directory` 是默认链接位置，可选的 `scan` 数组补充盘点和迁入的位置，也可供支持 `--dir` 的命令选择。可使用绝对路径和 `~/` 路径。CLI 在目录别名解析后的实际位置读写，解析到同一位置的入口只扫描和操作一次。
+
+| Agent 标识符 | 默认链接位置 | 额外盘点位置 |
+| --- | --- | --- |
+| `claude-code` | `~/.claude/skills` | |
+| `codex` | `~/.agents/skills` | |
+| `antigravity` | `~/.gemini/config/skills` | `~/.gemini/antigravity/skills`、`~/.gemini/antigravity-cli/skills`、`~/.gemini/skills` |
+
+可在默认配置中新增 Agent。仅适用于本机的映射可写入受 Git 忽略的 `.skills-factory/global-skills.json`。将 `--config` 放在子命令之前，每次运行读取指定的完整配置。
+
+```bash
+python3 scripts/skills_factory.py global-skills --config .skills-factory/global-skills.json list
+```
+
+共享目录中的同一个链接可被多个读取该目录的 Agent 发现。CLI 按配置管理链接位置，各 Agent 的发现范围由客户端决定。
+
+### 盘点、迁入与链接
+
+- `list` 扫描各目录的直属条目。实体 Skill 需包含普通文件 `SKILL.md`。列表按位置显示库内 Skill、已安装的实体 Skill、链接目标与状态。跨目录的同名安装各有一条记录。
+- `move` 要求明确指定一个已配置的来源目录和一个或多个技能名。执行时移动整个目录，并在来源位置创建指向库内 Skill 的绝对软链接。技能包内部链接按原样保留。如果包里的相对链接指向包外，迁入后应检查其目标。已完成的原位回链可在重试时跳过。若回链失败，CLI 尝试恢复原目录。原位置已被占用时保留现有内容，并报告技能和可能保留的备份路径。
+- `link add` 和 `link remove` 支持多个技能名及重复指定 `--agent`。`remove --dir` 可选定一个已配置的目录。创建时已有正确直连视为成功。移除只解除直接指向当前仓库 `global-skills/<技能名>` 的符号链接，包括手动创建的规范相对直连和悬空直连。库内 Skill 和父目录会保留。
+- 所有写入命令默认预览，传入 `--apply` 才执行。预检发现任一冲突时整批停止。执行期间的单项失败通过退出码 `1` 和逐项结果报告，已成功的其他项目可保留并安全重试。
+- `move`、`uninstall` 和 `link replace` 需要平台支持防覆盖重命名。跨文件系统时在两边暂存，完成操作后清理原目录暂存。强制终止后可根据来源、目标和两边的 `.skills-factory-move-*` 目录检查实际状态。
+
+### 卸载实体 Skill 或替换为库内版本
+
+- `uninstall` 将选中的实体 Skill 移出 Agent 扫描目录。位置已空时可安全重试。要解除库内直连，使用 `link remove`。
+- `link replace` 先检查库内同名 Skill，再备份现有实体 Skill 并在原位创建软链接。已有正确直连时可安全重试。位置为空时可用 `link add`。如果创建链接失败，CLI 尝试恢复实体目录。原位置已被占用时，CLI 保留新出现的内容和备份，并报告恢复路径。
+- 两条命令均支持多个技能名、重复指定 `--agent`，或用 `--dir` 选择一个已配置目录。它们只备份包含普通文件 `SKILL.md` 的实体 Skill，保留普通文件、其他目录和外部软链接。
+- 每份备份保存在受 Git 忽略的 `.skills-factory/global-skill-backups/<唯一标识>/<技能名>/` 中。预览和实际执行各自生成路径，以 `--apply` 输出的路径为准。要手动恢复，先确认原位置为空。如果原位是本次替换创建的链接，可用 `link remove --apply` 解除，再将输出的备份目录移回原位。
+
 ## 退出码
 
 | 退出码 | 含义 |
@@ -240,5 +288,6 @@ python3 -m unittest discover -s tests -v
 
 - 功能一：[本地规格](../.scratch/skills-factory-cli/spec.md)、[实施问题](../.scratch/skills-factory-cli/issues/01-sync-cli.md)。
 - 功能二：[本地规格](../.scratch/skill-links/spec.md)、[实施问题](../.scratch/skill-links/issues/01-links-cli.md)。
+- 全局技能管理：[本地规格](../.scratch/global-skills/spec.md)、[实施问题](../.scratch/global-skills/issues/01-global-skills-cli.md)。
 
 领域术语见 [GLOSSARY.md](../GLOSSARY.md)。
