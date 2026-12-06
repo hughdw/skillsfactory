@@ -9,7 +9,6 @@ import shutil
 import sys
 from pathlib import Path
 
-
 NAME_PATTERN = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 PLACEHOLDER = "<skill-name>"
 REQUIRED_FILES = ("AGENTS.md", "BRIEF.md")
@@ -102,7 +101,7 @@ def parse_args() -> argparse.Namespace:
         "--repo-root",
         required=True,
         type=Path,
-        help="CreateSkills repository root",
+        help="SkillsFactory repository root",
     )
     parser.add_argument("--name", required=True, help="new skill name")
     return parser.parse_args()
