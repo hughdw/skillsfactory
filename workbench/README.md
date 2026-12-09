@@ -6,7 +6,7 @@
 
 - 每个已纳入工作台维护的 skill 以对应的工作区为唯一权威来源。创建、编辑和删除 skill 时，写入范围限于对应工作区。
 - 权威版本位于工作区的 `drafts/<skill-name>/`。该目录下的 `SKILL.md` 和运行所需的配套资源组成发布包。工作区外围的 `references/`、`fixtures/` 和 `notes/` 分别存放过程参考资料、测试材料和记录。
-- `skills/<skill-name>/` 与 `.agents/skills/<skill-name>/` 是派生副本。手工调整派生副本须由用户单独明确授权。
+- `skills/<skill-name>/` 与 `.agents/skills/<skill-name>/` 是派生副本。
 - 验收后，权威版本继续在工作区维护。同步是独立操作，须由用户明确授权，并按照约定流程将选定的派生副本与权威版本对齐。
 
 同步命令、适用范围和安全边界见 [CLI 使用说明](../docs/skills-factory-cli.md)。
@@ -15,7 +15,7 @@
 
 ## 创建隔离工作区
 
-从工作台加载 [prepare-skill-workbench](prepare-skill-workbench/drafts/prepare-skill-workbench/SKILL.md)，确认简报、初始化并验证工作区。准备完成后，使用技能给出的交接提示词，在新工作区启动独立 Agent 任务。
+使用 Agent 配置目录中的 `prepare-skill-workbench` skill（例如 `.agents/skills/prepare-skill-workbench/`），确认简报、初始化并验证工作区。准备完成后，使用技能给出的交接提示词，在新工作区启动独立 Agent 任务。
 
 ## 编写与验收约定
 
