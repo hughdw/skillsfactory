@@ -69,7 +69,7 @@ def prepare_workbench(repo_root: Path, name: str) -> Path:
     root = repo_root.expanduser().resolve()
     validate_repository(root)
     workbench = root / "workbench"
-    template = workbench / "_template"
+    template = Path(__file__).resolve().parents[1] / "assets" / "workbench-template"
     destination = workbench / name
     source_text = validate_template(template)
 
@@ -95,7 +95,7 @@ def prepare_workbench(repo_root: Path, name: str) -> Path:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Prepare an isolated skill workbench from workbench/_template."
+        description="Prepare an isolated skill workbench from the bundled template."
     )
     parser.add_argument(
         "--repo-root",

@@ -5,7 +5,7 @@
 ## 按任务开始
 
 - [查找技能](#技能一览)，并按[使用方式](#使用方式)加载。
-- [创建或迭代技能](workbench/README.md#创建隔离工作区)，在工作台维护权威源码。
+- [创建新技能](workbench/README.md#创建隔离工作区)，从准备隔离工作区开始。
 - [同步技能](#同步-skill)，先预览，再按需明确授权执行。
 - 了解[工作台与派生副本的管理规则](workbench/README.md#权威来源与派生副本)和 [Agent 工作约定](AGENTS.md)。
 
@@ -90,7 +90,7 @@
 
 | 技能 | 中文 | 简要说明 | 适用场景 | 标签 | 备注 |
 | --- | --- | --- | --- | --- | --- |
-| [prepare-skill-workbench](skills/prepare-skill-workbench/) | 技能工作区准备 | 为新 skill 澄清任务边界并初始化隔离工作区。 | 在编写候选 skill 前，确认简报、复制模板并准备独立工作区。 | `SkillsFactory` | |
+| [prepare-skill-workbench](workbench/README.md#创建隔离工作区) | 技能工作区准备 | 为新 skill 澄清任务边界并初始化隔离工作区。 | 在编写候选 skill 前，确认简报并交接独立工作区。 | `SkillsFactory` | |
 
 ## 使用方式
 
@@ -153,7 +153,3 @@ python3 scripts/skills_factory.py global-skills link replace foo --agent claude-
 ```
 
 卸载和替换会把实体 Skill 备份到 `.skills-factory/global-skill-backups/`。写入命令默认预览，确认后追加 `--apply`。Agent 目录映射由 [默认配置](config/global-skills.json) 管理。完整命令和自定义配置见 [CLI 使用说明](docs/skills-factory-cli.md#全局技能管理)。
-
-## 创建新 Skill
-
-按 [workbench 使用说明](workbench/README.md) ，从 [workbench/_template/](workbench/_template/) 复制专用工作区，再在其 `BRIEF.md` 定义本次任务的目标、允许使用的上下文和验收标准。模板中的 `AGENTS.md` 默认隔离其他 skill 的上下文；验收后权威源码仍保留在 `workbench/<skill-name>/drafts/<skill-name>/`，不自动迁入或同步到派生目录。

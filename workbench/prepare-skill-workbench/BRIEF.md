@@ -23,8 +23,8 @@
 ## 平台与工具依赖
 
 - Agent 平台依赖：无；保持本仓库专用的工作台流程，不限定执行它的 Agent。
-- 工具与运行环境：Python 3，以及包含工作台模板和仓库标记的本地 SkillsFactory 仓库。
-- 通用主体：`drafts/prepare-skill-workbench/SKILL.md` 与 `drafts/prepare-skill-workbench/scripts/prepare_workbench.py`。
+- 工具与运行环境：Python 3 和具备仓库标记的本地 SkillsFactory 仓库。
+- 通用主体：`drafts/prepare-skill-workbench/` 内的 `SKILL.md`、`scripts/prepare_workbench.py` 和 `assets/workbench-template/`。
 - 可选平台适配：无。
 
 ## 范围外事项
@@ -35,7 +35,7 @@
 - 不自动创建或启动新的 Agent 任务。
 - 不自动复制用户材料到 `references/` 或 `fixtures/`。
 - 不覆盖或合并已有的 `workbench/<skill-name>/`。
-- 不泛化到缺少本仓库 `workbench/_template/` 约定的其他项目。
+- 流程适用于 SkillsFactory 仓库。
 
 ## 允许使用的上下文
 
@@ -43,17 +43,15 @@
 - 用户在本任务中明确提供的文件、要求和已确认决策。
 - `../../README.md`：本仓库的 skill 创建约定。
 - `../README.md`：隔离工作区流程的事实来源。
-- `../_template/AGENTS.md`：工作区边界模板。
-- `../_template/BRIEF.md`：任务说明模板。
 
-以上路径均相对于本 `BRIEF.md` 所在目录。技能编写与通用验收原则以 `../README.md` 为准。
+以上路径均相对于本 `BRIEF.md` 所在目录。工作区边界模板和任务说明模板均随包放在 `drafts/prepare-skill-workbench/assets/workbench-template/`。维护本技能时，遵循 `../README.md` 的通用编写与验收约定。
 
 ## 验收标准
 
 - 在任何写入前，先形成包含关键字段的准备摘要，并取得用户明确确认。
 - 对可合理推断的字段给出建议，只询问会实质改变结果的缺失信息。
 - 使用脚本完成名称校验、仓库标记和模板完整性检查、目标冲突检查、模板复制和 `<skill-name>` 占位符替换。
-- 名称只接受小写字母、数字和连字符，少于 64 个字符，且不能以连字符开头或结尾。
+- 名称少于 64 个字符，由小写英文字母或数字组成，可以用单个连字符分隔各段。
 - 目标工作区已存在时，脚本失败退出且不修改任何现有文件。
 - 初始化失败时不遗留新建的不完整目标工作区。
 - 生成的 `AGENTS.md` 不含未替换的 `<skill-name>`；四个过程目录与模板一致。
@@ -63,7 +61,8 @@
 - 创建、编辑和删除目标 skill 时只操作 `workbench/<skill-name>/`；派生副本不被直接修改。
 - 派生副本的同步必须另行取得用户明确授权，并以工作台权威版本为唯一输入。
 - 通用验收检查候选 `SKILL.md` 的名称与描述、脚本引用是否存在，以及脚本命令能否按说明执行；辅助脚本至少验证成功初始化、非法名称和目标冲突三类行为。
-- 平台专用检查：无；不依赖平台内置的技能或校验器。
+- 将发布包复制到目标仓库外，从复制出的包运行初始化脚本。目标仓库仅需提供仓库标记，即可生成完整工作区。
+- 平台专用检查：无。
 
 ## 决策记录
 
@@ -77,4 +76,5 @@
 - 用户已于 2026-09-21 验收初始候选版本；当时曾同步到 `skills/prepare-skill-workbench/` 与 `.agents/skills/prepare-skill-workbench/`。
 - 自 2026-09-21 起，`workbench/<skill-name>/` 是每个 skill 的唯一权威来源；skill 的创建、编辑和删除只作用于工作台。`skills/` 与 `.agents/skills/` 仅为派生副本，不得直接操作。
 - 派生副本同步是独立、需明确授权的操作，不由验收或普通维护请求隐含授权。
-- 本次边界调整将 `prepare-skill-workbench` 的权威版本提升为 `1.1.0`；未同步派生副本。
+- `1.1.0` 明确了工作区权威来源与交接边界。
+- `1.2.0` 将工作区模板纳入发布包，统一由 `prepare-skill-workbench` 执行新工作区准备流程。
