@@ -11,7 +11,7 @@ metadata:
 
 ## 1. 确认目标仓库和简报
 
-找到包含 `README.md`、`skills/` 和 `workbench/README.md` 的 SkillsFactory 仓库根目录。找不到时，指出缺失的仓库标记并停止。初始化需要 Python 3，脚本和模板均随当前 skill 提供。
+确认目标仓库根目录下存在 `workbench/` 目录；不存在时说明并停止。初始化需要 Python 3，脚本和模板均随当前 skill 提供。
 
 读取同一 skill 目录下的[简报模板](assets/workbench-template/BRIEF.md)和[工作区指令模板](assets/workbench-template/AGENTS.md)。根据用户提供的材料，按简报模板的章节列出准备摘要，另附建议的 skill 名称和工作区路径。名称须少于 64 个字符，由小写英文字母或数字组成，可以用单个连字符分隔各段。只询问会实质改变结果的信息。需要使用其他 skill 或工作区的材料时，先在摘要中列出来源和用途并取得确认。
 

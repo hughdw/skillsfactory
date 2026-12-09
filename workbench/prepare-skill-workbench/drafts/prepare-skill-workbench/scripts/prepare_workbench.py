@@ -30,15 +30,9 @@ def validate_name(name: str) -> None:
 
 
 def validate_repository(root: Path) -> None:
-    required_files = (root / "README.md", root / "workbench" / "README.md")
-    required_directories = (root / "skills", root / "workbench")
-
-    for path in required_files:
-        if not path.is_file():
-            raise PreparationError(f"repository marker does not exist: {path}")
-    for path in required_directories:
-        if not path.is_dir():
-            raise PreparationError(f"repository directory does not exist: {path}")
+    workbench = root / "workbench"
+    if not workbench.is_dir():
+        raise PreparationError(f"workbench directory does not exist: {workbench}")
 
 
 def validate_template(template: Path) -> dict[str, str]:

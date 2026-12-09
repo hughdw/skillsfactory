@@ -22,12 +22,7 @@ class PrepareWorkbenchTests(unittest.TestCase):
 
         self.repo_root = temp_root / "repository"
         self.repo_root.mkdir()
-        (self.repo_root / "README.md").write_text("# Test repository\n", encoding="utf-8")
-        (self.repo_root / "skills").mkdir()
         (self.repo_root / "workbench").mkdir()
-        (self.repo_root / "workbench" / "README.md").write_text(
-            "# Workbench\n", encoding="utf-8"
-        )
 
     def run_script(self, name: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
@@ -60,6 +55,15 @@ class PrepareWorkbenchTests(unittest.TestCase):
                 sorted(path.name for path in (destination / dirname).iterdir()),
                 [".gitkeep"],
             )
+
+    def test_missing_workbench_fails_without_writing(self) -> None:
+        (self.repo_root / "workbench").rmdir()
+
+        result = self.run_script("sample-skill")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("workbench directory does not exist", result.stderr)
+        self.assertEqual(list(self.repo_root.iterdir()), [])
 
     def test_rejects_invalid_name_without_writing(self) -> None:
         result = self.run_script("Invalid_Name")
