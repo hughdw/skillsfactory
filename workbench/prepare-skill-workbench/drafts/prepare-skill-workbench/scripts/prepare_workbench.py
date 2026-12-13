@@ -30,15 +30,9 @@ def validate_name(name: str) -> None:
 
 
 def validate_repository(root: Path) -> None:
-    required_files = (root / "README.md", root / "workbench" / "README.md")
-    required_directories = (root / "skills", root / "workbench")
-
-    for path in required_files:
-        if not path.is_file():
-            raise PreparationError(f"repository marker does not exist: {path}")
-    for path in required_directories:
-        if not path.is_dir():
-            raise PreparationError(f"repository directory does not exist: {path}")
+    workbench = root / "workbench"
+    if not workbench.is_dir():
+        raise PreparationError(f"workbench directory does not exist: {workbench}")
 
 
 def validate_template(template: Path) -> dict[str, str]:
@@ -69,7 +63,7 @@ def prepare_workbench(repo_root: Path, name: str) -> Path:
     root = repo_root.expanduser().resolve()
     validate_repository(root)
     workbench = root / "workbench"
-    template = workbench / "_template"
+    template = Path(__file__).resolve().parents[1] / "assets" / "workbench-template"
     destination = workbench / name
     source_text = validate_template(template)
 
@@ -95,7 +89,7 @@ def prepare_workbench(repo_root: Path, name: str) -> Path:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Prepare an isolated skill workbench from workbench/_template."
+        description="Prepare an isolated skill workbench from the bundled template."
     )
     parser.add_argument(
         "--repo-root",

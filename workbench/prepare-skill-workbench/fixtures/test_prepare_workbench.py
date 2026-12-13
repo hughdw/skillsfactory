@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -7,54 +8,39 @@ import unittest
 from pathlib import Path
 
 
-SCRIPT = (
-    Path(__file__).resolve().parents[1]
-    / "drafts"
-    / "prepare-skill-workbench"
-    / "scripts"
-    / "prepare_workbench.py"
-)
+PACKAGE = Path(__file__).resolve().parents[1] / "drafts" / "prepare-skill-workbench"
 
 
 class PrepareWorkbenchTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temporary_directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary_directory.cleanup)
-        self.repo_root = Path(self.temporary_directory.name)
-        (self.repo_root / "README.md").write_text("# Test repository\n", encoding="utf-8")
-        (self.repo_root / "skills").mkdir()
+        temp_root = Path(self.temporary_directory.name)
+        installed_package = temp_root / "installed-skills" / PACKAGE.name
+        shutil.copytree(PACKAGE, installed_package)
+        self.script = installed_package / "scripts" / "prepare_workbench.py"
+
+        self.repo_root = temp_root / "repository"
+        self.repo_root.mkdir()
         (self.repo_root / "workbench").mkdir()
-        (self.repo_root / "workbench" / "README.md").write_text(
-            "# Workbench\n", encoding="utf-8"
-        )
-        template = self.repo_root / "workbench" / "_template"
-        template.mkdir()
-        (template / "AGENTS.md").write_text(
-            "Only create <skill-name>.\n", encoding="utf-8"
-        )
-        (template / "BRIEF.md").write_text(
-            "# <skill-name> brief\n", encoding="utf-8"
-        )
-        for dirname in ("drafts", "fixtures", "notes", "references"):
-            (template / dirname).mkdir()
-            (template / dirname / ".gitkeep").touch()
 
     def run_script(self, name: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             [
                 sys.executable,
-                str(SCRIPT),
+                str(self.script),
                 "--repo-root",
                 str(self.repo_root),
                 "--name",
                 name,
             ],
+            cwd=self.repo_root,
             check=False,
             capture_output=True,
             text=True,
         )
 
-    def test_creates_workbench_and_replaces_placeholders(self) -> None:
+    def test_creates_workbench_from_bundled_template(self) -> None:
         result = self.run_script("sample-skill")
 
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -65,7 +51,19 @@ class PrepareWorkbenchTests(unittest.TestCase):
             self.assertIn("sample-skill", text)
             self.assertNotIn("<skill-name>", text)
         for dirname in ("drafts", "fixtures", "notes", "references"):
-            self.assertTrue((destination / dirname).is_dir())
+            self.assertEqual(
+                sorted(path.name for path in (destination / dirname).iterdir()),
+                [".gitkeep"],
+            )
+
+    def test_missing_workbench_fails_without_writing(self) -> None:
+        (self.repo_root / "workbench").rmdir()
+
+        result = self.run_script("sample-skill")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("workbench directory does not exist", result.stderr)
+        self.assertEqual(list(self.repo_root.iterdir()), [])
 
     def test_rejects_invalid_name_without_writing(self) -> None:
         result = self.run_script("Invalid_Name")
