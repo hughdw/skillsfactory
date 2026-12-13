@@ -18,6 +18,5 @@
 
 - 权威版本放在 `drafts/`，过程参考材料放在 `references/`，测试材料放在 `fixtures/`，设计与实验记录放在 `notes/`。
 - 创建、编辑和删除 `prepare-skill-workbench` 时，只操作当前 `workbench/prepare-skill-workbench/` 工作区。
-- 不要直接创建、编辑或删除 `skills/prepare-skill-workbench/` 或 `.agents/skills/prepare-skill-workbench/`；它们只可作为从当前工作区生成的派生副本。
 - 同步派生副本是独立操作，必须由用户明确授权并通过约定的同步流程执行；验收当前工作区不等于授权同步。
 - 派生副本与当前工作区不一致时，以当前工作区为唯一权威来源。
