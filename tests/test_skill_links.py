@@ -80,8 +80,20 @@ class LinkTests(unittest.TestCase):
         before = self.snapshot()
         self.assertIn('创建软链接', self.run_cli('add', 'alpha', 'beta').stdout)
         self.assertIn('位置不存在', self.run_cli('list').stdout)
-        self.assertIn('没有已登记', self.run_cli('list', repo=False).stdout)
+        self.assertIn('位置不存在', self.run_cli('list', repo=False).stdout)
         self.assertEqual(self.snapshot(), before)
+
+    def test_factory_default_add_uses_relative_target_without_registration(self):
+        self.repo = self.root
+        result = self.run_cli('add', 'alpha', '--apply')
+        link = self.root / '.agents' / 'skills' / 'alpha'
+        self.assertIn('创建软链接', result.stdout)
+        self.assertEqual(os.readlink(link), '../../skills/alpha')
+        self.assertFalse(self.registry.exists())
+        self.assertIn('有效链接', self.run_cli('list', repo=False).stdout)
+        moved = self.base / 'moved factory'
+        self.root.rename(moved)
+        self.assertTrue((moved / '.agents/skills/alpha/SKILL.md').is_file())
 
     def test_batch_add_absolute_targets_and_registry(self):
         self.run_cli('add', 'alpha', 'beta', 'alpha', '--apply')
@@ -376,11 +388,70 @@ class LinkTests(unittest.TestCase):
             self.run_cli('add', 'alpha', '--skills-dir', directory, '--apply', expected=2)
         self.assertFalse(self.registry.exists())
 
-    def test_factory_internal_link_location_is_rejected(self):
-        result = subprocess.run([sys.executable, str(self.root / 'scripts' / SCRIPT.name),
-                                 'links', 'add', 'alpha', '--repo', str(self.root), '--apply'],
-                                capture_output=True, text=True)
-        self.assertEqual(result.returncode, 2)
+    def test_factory_skills_directory_is_rejected(self):
+        self.repo = self.root
+        for directory in ('skills', 'skills/alpha'):
+            for operation in ('list', 'add', 'remove'):
+                args = [] if operation == 'list' else ['alpha', '--apply']
+                self.run_cli(operation, *args, '--skills-dir', directory, expected=2)
+
+    def test_factory_location_case_aliases(self):
+        if not (self.root / 'SKILLS').exists():
+            self.skipTest('filesystem distinguishes path case')
+        self.repo = self.root
+        self.run_cli('add', 'alpha', '--skills-dir', 'SKILLS/alpha', '--apply', expected=2)
+        self.run_cli('add', 'alpha', '--apply')
+        self.run_cli('add', 'alpha', '--skills-dir', '.AGENTS/SKILLS', '--apply')
+        self.assertFalse(self.registry.exists())
+        self.registry.parent.mkdir()
+        alias = cli.link_location(str(self.root), '.AGENTS/SKILLS')
+        self.registry.write_bytes(cli.encode_registry([alias]))
+        self.assertEqual(self.run_cli('list', repo=False).stdout.count('链接位置 '), 1)
+
+    def test_factory_custom_location_registers_and_can_be_forgotten(self):
+        self.repo = self.root
+        self.run_cli('add', 'alpha', '--skills-dir', 'custom/skills', '--apply')
+        link = self.root / 'custom/skills/alpha'
+        self.assertEqual(os.readlink(link), '../../skills/alpha')
+        self.assertEqual(len(cli.read_registry(self.root)[1]), 1)
+        self.assertIn(str(link.parent), self.run_cli('list', repo=False).stdout)
+        self.run_cli('forget', '--skills-dir', 'custom/skills', '--apply')
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(cli.read_registry(self.root)[1], [])
+
+    def test_invalid_factory_default_does_not_hide_registered_locations(self):
+        self.add()
+        (self.root / '.agents').mkdir()
+        (self.root / '.agents/skills').write_text('not a directory')
+        result = self.run_cli('list', repo=False, expected=2)
+        self.assertIn(str(self.directory), result.stdout)
+        self.assertIn('有效链接', result.stdout)
+        self.assertIn('.agents/skills', result.stderr)
+
+    def test_default_registration_deduplicates_and_forget_keeps_discovery(self):
+        self.repo = self.root
+        self.registry.parent.mkdir()
+        default = cli.link_location(str(self.root), '.agents/skills')
+        self.registry.write_bytes(cli.encode_registry([default]))
+        output = self.run_cli('list', repo=False).stdout
+        self.assertEqual(output.count('链接位置 '), 1)
+        self.run_cli('forget', '--apply')
+        self.assertIn(str(default.path), self.run_cli('list', repo=False).stdout)
+
+    def test_factory_remove_all_previews_and_removes_tracked_link(self):
+        self.repo = self.root
+        directory = self.root / '.agents/skills'
+        directory.mkdir(parents=True)
+        link = directory / 'alpha'
+        link.symlink_to('../../skills/alpha')
+        subprocess.run(['git', 'init', '-q', str(self.root)], check=True)
+        subprocess.run(['git', '-C', str(self.root), 'add', '.agents/skills/alpha'], check=True)
+        preview = self.run_cli('remove', '--all').stdout
+        self.assertIn(str(link), preview)
+        self.assertTrue(link.is_symlink())
+        self.run_cli('remove', '--all', '--apply')
+        self.assertFalse(link.is_symlink())
+        self.assertTrue((self.root / 'skills/alpha/SKILL.md').is_file())
 
     def test_missing_repo_is_rejected_without_creation(self):
         shutil.rmtree(self.repo)

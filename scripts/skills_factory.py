@@ -473,10 +473,35 @@ def link_location(repo: str, directory: str, *, resolve_repo: bool = True) -> Li
     return LinkLocation(normalize_repo_path(repo, resolve=resolve_repo), relative)
 
 
+def same_existing_directory(first: Path, second: Path) -> bool:
+    try:
+        return first.samefile(second)
+    except (FileNotFoundError, NotADirectoryError):
+        return False
+
+
+def is_default_link_location(root: Path, location: LinkLocation) -> bool:
+    default = LinkLocation(root, SHARED_SKILLS_DIR)
+    if location.repo != root:
+        return False
+    if location == default:
+        return True
+    try:
+        return (check_link_location(root, location, require_repo=False)
+                and same_existing_directory(location.path, default.path))
+    except SyncError:
+        return False
+
+
 def check_link_location(root: Path, location: LinkLocation, *, require_repo: bool) -> bool:
     """Check each lexical component without following links below the repo root."""
-    if location.path == root or root in location.path.parents:
-        raise SyncError("链接位置不能位于 SkillsFactory 自身内部")
+    if location.repo == root:
+        skills = root / 'skills'
+        if any(path == skills or same_existing_directory(path, skills)
+               for path in (location.path, *location.path.parents) if path != root):
+            raise SyncError("链接位置不能位于 Skill 派生副本目录内")
+    elif location.path == root or root in location.path.parents:
+        raise SyncError("嵌套仓库的链接位置不能位于 SkillsFactory 自身内部")
     info = path_stat(location.repo)
     if info is None:
         if require_repo:
@@ -596,13 +621,21 @@ def link_status(root: Path, path: Path) -> tuple[str, str]:
 
 def list_links(root: Path, repo: str | None, directory: str) -> None:
     _raw, registered = read_registry(root)
-    locations = [link_location(repo, directory)] if repo is not None else registered
-    if not locations:
-        print('没有已登记链接位置。可使用 links list --repo <仓库> 检查指定位置。')
+    default = LinkLocation(root, SHARED_SKILLS_DIR)
+    locations = [link_location(repo, directory)] if repo is not None else [default] + [
+        location for location in registered if not is_default_link_location(root, location)]
+    default_error = None
     for location in locations:
         print(f'\n链接位置 {display(location.path)}'
               + ('（已登记）' if location in registered else '（未登记）'))
-        if not check_link_location(root, location, require_repo=False):
+        try:
+            exists = check_link_location(root, location, require_repo=False)
+        except SyncError as error:
+            if repo is not None or location != default:
+                raise
+            default_error = error
+            continue
+        if not exists:
             print('  位置不存在')
             continue
         children = sorted(location.path.iterdir())
@@ -611,6 +644,8 @@ def list_links(root: Path, repo: str | None, directory: str) -> None:
         for path in children:
             status, detail = link_status(root, path)
             print(f'  {status} {display(path.name)} → {display(detail)}')
+    if default_error is not None:
+        raise default_error
 
 
 def source_names(root: Path) -> list[str]:
@@ -668,8 +703,10 @@ def build_link_plan(root: Path, action: str, location: LinkLocation,
         if text is not None and not owns_link(root, path, text):
             raise SyncError(f"软链接不指向本库对应 Skill，不覆盖或删除：{path}")
         before[name] = text
-        after[name] = (text if text is not None else str(root / 'skills' / name)) if action == 'add' else None
-    if action == 'add' and selected and location not in locations:
+        target = root / 'skills' / name
+        new_text = os.path.relpath(target, location.path) if location.repo == root else str(target)
+        after[name] = (text if text is not None else new_text) if action == 'add' else None
+    if action == 'add' and selected and not is_default_link_location(root, location) and location not in locations:
         locations.append(location)
         registry_after = encode_registry(locations)
     else:

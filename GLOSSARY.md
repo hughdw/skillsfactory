@@ -1,6 +1,6 @@
 # SkillsFactory
 
-本上下文涵盖 Skill 的工作台维护、发布同步、派生副本管理及跨仓库软链接管理。
+本上下文涵盖 Skill 的工作台维护、发布同步、派生副本管理及 Skill 软链接管理。
 
 ## Language
 
