@@ -18,7 +18,7 @@
 - 候选 skill：`drafts/prepare-skill-workbench/SKILL.md`。
 - 确定性辅助脚本：`drafts/prepare-skill-workbench/scripts/prepare_workbench.py`。
 - 唯一权威版本：`drafts/prepare-skill-workbench/`。
-- `../../skills/prepare-skill-workbench/` 与 `../../.agents/skills/prepare-skill-workbench/` 仅可作为经明确授权后从权威版本生成的派生副本。
+- `../../skills/prepare-skill-workbench/` 是经明确授权后从权威版本生成的派生副本。
 
 ## 平台与工具依赖
 
@@ -74,7 +74,7 @@
 - 脚本和参考文件按实际需要增加，不预先限制资源类型或数量。
 - 准备完成后只给出独立任务启动提示词，不自动创建新任务。
 - 用户已于 2026-09-21 验收初始候选版本；当时曾同步到 `skills/prepare-skill-workbench/` 与 `.agents/skills/prepare-skill-workbench/`。
-- 自 2026-09-21 起，`workbench/<skill-name>/` 是每个 skill 的唯一权威来源；skill 的创建、编辑和删除只作用于工作台。`skills/` 与 `.agents/skills/` 仅为派生副本，不得直接操作。
+- 自 2026-09-21 起，`workbench/<skill-name>/` 是每个 skill 的唯一权威来源；skill 的创建、编辑和删除只作用于工作台。
 - 派生副本同步是独立、需明确授权的操作，不由验收或普通维护请求隐含授权。
 - `1.1.0` 明确了工作区权威来源与交接边界。
 - `1.2.0` 将工作区模板纳入发布包，统一由 `prepare-skill-workbench` 执行新工作区准备流程。

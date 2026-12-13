@@ -6,7 +6,7 @@
 
 - 每个已纳入工作台维护的 skill 以对应的工作区为唯一权威来源。创建、编辑和删除 skill 时，写入范围限于对应工作区。
 - 权威版本位于工作区的 `drafts/<skill-name>/`。该目录下的 `SKILL.md` 和运行所需的配套资源组成发布包。工作区外围的 `references/`、`fixtures/` 和 `notes/` 分别存放过程参考资料、测试材料和记录。
-- `skills/<skill-name>/` 与 `.agents/skills/<skill-name>/` 是派生副本。
+- `skills/<skill-name>/` 是派生副本。
 - 验收后，权威版本继续在工作区维护。同步是独立操作，须由用户明确授权，并按照约定流程将选定的派生副本与权威版本对齐。
 
 同步命令、适用范围和安全边界见 [CLI 使用说明](../docs/skills-factory-cli.md)。

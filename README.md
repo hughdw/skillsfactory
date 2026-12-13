@@ -13,7 +13,7 @@
 
 - [`skills/`](skills/)：经明确授权同步的技能交付副本，用于查阅和使用，不直接维护。
 - [`workbench/`](workbench/)：技能的权威源码及创建、迭代过程材料，包括参考资料、测试材料与实验记录。详见其 [使用说明](workbench/README.md)。
-- `.agents/skills/`：供 Agent 发现技能的派生副本目录，不作为权威来源。
+- `.agents/skills/`：供 Agent 发现技能的入口目录，其中的 Skill 软链接指向 `skills/` 中的交付副本。
 
 ## 技能一览
 
@@ -90,7 +90,7 @@
 
 | 技能 | 中文 | 简要说明 | 适用场景 | 标签 | 备注 |
 | --- | --- | --- | --- | --- | --- |
-| [prepare-skill-workbench](workbench/README.md#创建隔离工作区) | 技能工作区准备 | 为新 skill 澄清任务边界并初始化隔离工作区。 | 在编写候选 skill 前，确认简报并交接独立工作区。 | `SkillsFactory` | |
+| [prepare-skill-workbench](skills/prepare-skill-workbench/) | 技能工作区准备 | 为新 skill 澄清任务边界并初始化隔离工作区。 | 在编写候选 skill 前，确认简报并交接独立工作区。 | `SkillsFactory` | |
 
 ## 使用方式
 
@@ -116,7 +116,7 @@ python3 scripts/skills_factory.py sync prepare-skill-workbench deepwiki-intro-ag
 python3 scripts/skills_factory.py sync prepare-skill-workbench --apply
 ```
 
-需要 Python 3.10+，无需第三方依赖。仅识别 `workbench/<工作区>/drafts/<技能名>/SKILL.md`；不猜测历史材料的发布源，不删除无对应发布源的存量技能，也不更新 Agent 发现副本。完整规则、安全边界、恢复说明及测试命令见 [CLI 使用说明](docs/skills-factory-cli.md)。
+需要 Python 3.10+，无需第三方依赖。仅识别 `workbench/<工作区>/drafts/<技能名>/SKILL.md`；不猜测历史材料的发布源，不删除无对应发布源的存量技能，也不创建或更新 Agent 发现入口。完整规则、安全边界、恢复说明及测试命令见 [CLI 使用说明](docs/skills-factory-cli.md)。
 
 ## 管理跨仓库 Skill 软链接
 

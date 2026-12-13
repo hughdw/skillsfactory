@@ -84,7 +84,7 @@ metadata:
 | 内容和权限相同 | 不重复写入文件 |
 | 没有对应发布源的现有技能 | 保持不动 |
 | 工作台中删除了整个发布包 | 不自动删除已发布技能；显式指定该名称会报错 |
-| 未选中的技能或 Agent 发现副本 | 保持不动 |
+| 未选中的技能或 Agent 发现入口 | 保持不动 |
 
 内容按字节摘要比较，不仅比较时间戳。复制保留普通文件权限，包括执行位，并对齐目录权限；不承诺保留所有者、ACL、扩展属性或目录时间戳。未变化文件不因同包其他文件更新而被重写。只改变文件时间戳不构成同步差异。
 
@@ -194,7 +194,7 @@ python3 scripts/skills_factory.py links forget --repo /path/to/project --apply
 
 ## Agent 技能目录链接管理
 
-使用方仓库的 `.agents/skills` 是共享技能目录。Codex 和 Antigravity 直接发现其中的技能，Claude Code 可通过 `.claude/skills → ../.agents/skills` 发现同一组技能。在其它仓库，使用 `links add` 和 `links remove` 管理共享目录里的单个 Skill 软链接。SkillsFactory 自身的 `.agents/skills` 继续按仓库的派生副本约定维护。
+使用方仓库的 `.agents/skills` 是共享技能目录。Codex 和 Antigravity 直接发现其中的技能，Claude Code 可通过 `.claude/skills → ../.agents/skills` 发现同一组技能。在其它仓库，使用 `links add` 和 `links remove` 管理共享目录里的单个 Skill 软链接。跨仓库 `links` 命令不管理 SkillsFactory 自身的链接。
 
 ```bash
 # 检查当前 Git 仓库或显式指定的仓库
