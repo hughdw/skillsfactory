@@ -80,8 +80,20 @@ class LinkTests(unittest.TestCase):
         before = self.snapshot()
         self.assertIn('创建软链接', self.run_cli('add', 'alpha', 'beta').stdout)
         self.assertIn('位置不存在', self.run_cli('list').stdout)
-        self.assertIn('没有已登记', self.run_cli('list', repo=False).stdout)
+        self.assertIn('位置不存在', self.run_cli('list', repo=False).stdout)
         self.assertEqual(self.snapshot(), before)
+
+    def test_factory_default_add_uses_relative_target_without_registration(self):
+        self.repo = self.root
+        result = self.run_cli('add', 'alpha', '--apply')
+        link = self.root / '.agents' / 'skills' / 'alpha'
+        self.assertIn('创建软链接', result.stdout)
+        self.assertEqual(os.readlink(link), '../../skills/alpha')
+        self.assertFalse(self.registry.exists())
+        self.assertIn('有效链接', self.run_cli('list', repo=False).stdout)
+        moved = self.base / 'moved factory'
+        self.root.rename(moved)
+        self.assertTrue((moved / '.agents/skills/alpha/SKILL.md').is_file())
 
     def test_batch_add_absolute_targets_and_registry(self):
         self.run_cli('add', 'alpha', 'beta', 'alpha', '--apply')
@@ -142,6 +154,55 @@ class LinkTests(unittest.TestCase):
         self.assertEqual((link / 'new-resource.txt').read_text(), 'updated through sync')
         self.assertEqual(link.lstat().st_ino, inode)
         self.assertEqual(self.registry.read_bytes(), registry)
+
+    def test_add_under_workbench_drafts_does_not_block_sync(self):
+        self.repo = self.root
+        drafts = self.root / 'workbench' / 'workspace' / 'drafts'
+        package = drafts / 'beta'
+        package.mkdir(parents=True)
+        (package / 'SKILL.md').write_bytes((self.root / 'skills/beta/SKILL.md').read_bytes())
+        (package / 'new-resource.txt').write_text('updated through sync')
+        directories = [self.root / 'workbench', drafts, package / 'resources']
+        if (self.root / 'WORKBENCH').exists():
+            directories.append(self.root / 'WORKBENCH/workspace/DRAFTS')
+        for directory in directories:
+            with self.subTest(directory=directory):
+                before = self.snapshot()
+                result = self.run_cli('add', 'alpha', '--skills-dir',
+                                      str(directory.relative_to(self.root)), '--apply', expected=2)
+                self.assertIn('sync 扫描', result.stderr)
+                self.assertEqual(self.snapshot(), before)
+        self.repo = self.base
+        factory_names = [self.root.name]
+        if self.root.with_name(self.root.name.upper()).exists():
+            factory_names.append(self.root.name.upper())
+        for factory_name in factory_names:
+            with self.subTest(factory_name=factory_name):
+                before = self.snapshot()
+                self.run_cli('add', 'alpha', '--skills-dir',
+                             f'{factory_name}/workbench/workspace/drafts', '--apply', expected=2)
+                self.assertEqual(self.snapshot(), before)
+        self.repo = self.root
+        legacy_link = drafts / 'alpha'
+        legacy_link.symlink_to('../../../skills/alpha')
+        self.run_cli('remove', 'alpha', '--skills-dir', 'workbench/workspace/drafts', '--apply')
+        self.assertFalse(legacy_link.is_symlink())
+        result = subprocess.run([sys.executable, str(self.root / 'scripts' / SCRIPT.name),
+                                 'sync', 'beta', '--apply'], cwd=self.base,
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((self.root / 'skills/beta/new-resource.txt').read_text(), 'updated through sync')
+
+    def test_add_allows_locations_outside_workbench_release_paths(self):
+        self.run_cli('add', 'alpha', '--skills-dir', 'workbench/workspace/drafts', '--apply')
+        self.repo = self.root
+        directories = ['workbench/workspace/notes', 'workbench/_template/drafts']
+        if not (self.root / 'SKILLS').exists():
+            directories.append('workbench/workspace/DRAFTS')
+        for directory in directories:
+            with self.subTest(directory=directory):
+                self.run_cli('add', 'alpha', '--skills-dir', directory, '--apply')
+                self.assertTrue((self.root / directory / 'alpha/SKILL.md').is_file())
 
     def test_all_is_snapshot_not_subscription_and_ignores_non_skill_files(self):
         (self.root / 'skills' / '.DS_Store').write_text('ignored')
@@ -376,11 +437,139 @@ class LinkTests(unittest.TestCase):
             self.run_cli('add', 'alpha', '--skills-dir', directory, '--apply', expected=2)
         self.assertFalse(self.registry.exists())
 
-    def test_factory_internal_link_location_is_rejected(self):
-        result = subprocess.run([sys.executable, str(self.root / 'scripts' / SCRIPT.name),
-                                 'links', 'add', 'alpha', '--repo', str(self.root), '--apply'],
-                                capture_output=True, text=True)
-        self.assertEqual(result.returncode, 2)
+    def test_factory_skills_directory_is_rejected(self):
+        self.repo = self.root
+        for directory in ('skills', 'skills/alpha'):
+            for operation in ('list', 'add', 'remove'):
+                args = [] if operation == 'list' else ['alpha', '--apply']
+                self.run_cli(operation, *args, '--skills-dir', directory, expected=2)
+
+    def test_factory_location_case_aliases(self):
+        if not (self.root / 'SKILLS').exists():
+            self.skipTest('filesystem distinguishes path case')
+        self.repo = self.root
+        self.run_cli('add', 'alpha', '--skills-dir', 'SKILLS/alpha', '--apply', expected=2)
+        self.run_cli('add', 'alpha', '--apply')
+        self.run_cli('add', 'alpha', '--skills-dir', '.AGENTS/SKILLS', '--apply')
+        self.assertFalse(self.registry.exists())
+        self.registry.parent.mkdir()
+        alias = cli.link_location(str(self.root), '.AGENTS/SKILLS')
+        self.registry.write_bytes(cli.encode_registry([alias]))
+        self.assertEqual(self.run_cli('list', repo=False).stdout.count('链接位置 '), 1)
+
+    def test_factory_repository_case_alias_accepts_existing_relative_link(self):
+        self.repo = self.root.with_name(self.root.name.upper())
+        if not self.repo.exists():
+            self.skipTest('filesystem distinguishes path case')
+        directory = self.root / '.agents/skills'
+        directory.mkdir(parents=True)
+        link = directory / 'alpha'
+        link.symlink_to('../../skills/alpha')
+        before = self.snapshot()
+        self.run_cli('add', 'alpha', '--apply')
+        self.assertEqual(self.snapshot(), before)
+        self.assertIn('有效链接', self.run_cli('list').stdout)
+
+    def test_factory_repository_case_alias_creates_relative_custom_link(self):
+        self.repo = self.root.with_name(self.root.name.upper())
+        if not self.repo.exists():
+            self.skipTest('filesystem distinguishes path case')
+        self.run_cli('add', 'alpha', '--skills-dir', 'custom/skills', '--apply')
+        self.assertEqual(os.readlink(self.root / 'custom/skills/alpha'), '../../skills/alpha')
+        before = self.snapshot()
+        self.repo = self.root
+        self.run_cli('add', 'alpha', '--skills-dir', 'custom/skills', '--apply')
+        self.assertEqual(self.snapshot(), before)
+        self.run_cli('forget', '--skills-dir', 'custom/skills', '--apply')
+        self.assertEqual(cli.read_registry(self.root)[1], [])
+        moved = self.base / 'moved factory'
+        self.root.rename(moved)
+        self.assertTrue((moved / 'custom/skills/alpha/SKILL.md').is_file())
+
+    def test_factory_custom_location_registers_and_can_be_forgotten(self):
+        self.repo = self.root
+        self.run_cli('add', 'alpha', '--skills-dir', 'custom/skills', '--apply')
+        link = self.root / 'custom/skills/alpha'
+        self.assertEqual(os.readlink(link), '../../skills/alpha')
+        self.assertEqual(len(cli.read_registry(self.root)[1]), 1)
+        self.assertIn(str(link.parent), self.run_cli('list', repo=False).stdout)
+        self.run_cli('forget', '--skills-dir', 'custom/skills', '--apply')
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(cli.read_registry(self.root)[1], [])
+
+    def test_invalid_factory_default_does_not_hide_registered_locations(self):
+        self.add()
+        (self.root / '.agents').mkdir()
+        (self.root / '.agents/skills').write_text('not a directory')
+        result = self.run_cli('list', repo=False, expected=2)
+        self.assertIn(str(self.directory), result.stdout)
+        self.assertIn('有效链接', result.stdout)
+        self.assertIn('.agents/skills', result.stderr)
+
+    def test_cyclic_factory_default_does_not_hide_registered_locations(self):
+        self.add()
+        self.repo = self.root
+        self.run_cli('add', 'beta', '--skills-dir', 'custom/skills', '--apply')
+        agents = self.root / '.agents'
+        default = agents / 'skills'
+        for cyclic in (agents, default):
+            with self.subTest(cyclic=cyclic):
+                cyclic.parent.mkdir(exist_ok=True)
+                cyclic.symlink_to(cyclic.name)
+                result = self.run_cli('list', repo=False, expected=2)
+                self.assertIn(str(self.directory), result.stdout)
+                self.assertIn(str(self.root / 'custom/skills'), result.stdout)
+                self.assertEqual(result.stdout.count('有效链接'), 2)
+                self.assertIn(str(cyclic), result.stderr)
+                cyclic.unlink()
+
+    def test_cyclic_factory_default_case_alias_does_not_hide_registered_locations(self):
+        if not (self.root / 'SKILLS').exists():
+            self.skipTest('filesystem distinguishes path case')
+        self.repo = self.root
+        alias = cli.link_location(str(self.root), '.AGENTS/SKILLS')
+        self.run_cli('add', 'beta', '--skills-dir', str(alias.directory), '--apply')
+        self.assertEqual(cli.read_registry(self.root)[1], [alias])
+
+        self.repo = self.base / 'z-consumer'
+        self.repo.mkdir()
+        self.run_cli('add', 'alpha', '--apply')
+        default = self.root / '.agents/skills'
+        for cyclic, reported in ((alias.path, default), (alias.path.parent, default.parent)):
+            with self.subTest(cyclic=cyclic):
+                shutil.rmtree(cyclic)
+                cyclic.symlink_to(cyclic.name)
+                result = self.run_cli('list', repo=False, expected=2)
+                self.assertIn(str(self.repo / '.agents/skills'), result.stdout)
+                self.assertIn('有效链接 "alpha"', result.stdout)
+                self.assertIn(f'{reported}\n', result.stderr)
+                self.assertEqual(result.stdout.count('链接位置 '), 2)
+                cyclic.unlink()
+
+    def test_default_registration_deduplicates_and_forget_keeps_discovery(self):
+        self.repo = self.root
+        self.registry.parent.mkdir()
+        default = cli.link_location(str(self.root), '.agents/skills')
+        self.registry.write_bytes(cli.encode_registry([default]))
+        output = self.run_cli('list', repo=False).stdout
+        self.assertEqual(output.count('链接位置 '), 1)
+        self.run_cli('forget', '--apply')
+        self.assertIn(str(default.path), self.run_cli('list', repo=False).stdout)
+
+    def test_factory_remove_all_previews_and_removes_tracked_link(self):
+        self.repo = self.root
+        directory = self.root / '.agents/skills'
+        directory.mkdir(parents=True)
+        link = directory / 'alpha'
+        link.symlink_to('../../skills/alpha')
+        subprocess.run(['git', 'init', '-q', str(self.root)], check=True)
+        subprocess.run(['git', '-C', str(self.root), 'add', '.agents/skills/alpha'], check=True)
+        preview = self.run_cli('remove', '--all').stdout
+        self.assertIn(str(link), preview)
+        self.assertTrue(link.is_symlink())
+        self.run_cli('remove', '--all', '--apply')
+        self.assertFalse(link.is_symlink())
+        self.assertTrue((self.root / 'skills/alpha/SKILL.md').is_file())
 
     def test_missing_repo_is_rejected_without_creation(self):
         shutil.rmtree(self.repo)
