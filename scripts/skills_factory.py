@@ -475,32 +475,39 @@ def link_location(repo: str, directory: str, *, resolve_repo: bool = True) -> Li
 
 def same_existing_directory(first: Path, second: Path) -> bool:
     try:
-        return first.samefile(second)
-    except (FileNotFoundError, NotADirectoryError):
+        first_info, second_info = path_stat(first), path_stat(second)
+    except NotADirectoryError:
         return False
+    return (first_info is not None and second_info is not None
+            and stat.S_ISDIR(first_info.st_mode) and stat.S_ISDIR(second_info.st_mode)
+            and os.path.samestat(first_info, second_info))
+
+
+def canonical_factory_location(root: Path, location: LinkLocation) -> LinkLocation:
+    """Use the factory spelling for a resolved command-line repository path."""
+    if location.repo != root and same_existing_directory(location.repo, root):
+        return LinkLocation(root, location.directory)
+    return location
 
 
 def is_default_link_location(root: Path, location: LinkLocation) -> bool:
     default = LinkLocation(root, SHARED_SKILLS_DIR)
-    if location.repo != root:
-        return False
     if location == default:
         return True
     try:
-        return (check_link_location(root, location, require_repo=False)
-                and same_existing_directory(location.path, default.path))
-    except SyncError:
+        if not same_existing_directory(location.repo, root):
+            return False
+        exists = check_link_location(root, location, require_repo=False)
+        return location.directory == default.directory or (
+            exists and check_link_location(root, default, require_repo=False)
+            and same_existing_directory(location.path, default.path))
+    except (OSError, SyncError):
         return False
 
 
 def check_link_location(root: Path, location: LinkLocation, *, require_repo: bool) -> bool:
     """Check each lexical component without following links below the repo root."""
-    if location.repo == root:
-        skills = root / 'skills'
-        if any(path == skills or same_existing_directory(path, skills)
-               for path in (location.path, *location.path.parents) if path != root):
-            raise SyncError("链接位置不能位于 Skill 派生副本目录内")
-    elif location.path == root or root in location.path.parents:
+    if root in location.repo.parents:
         raise SyncError("嵌套仓库的链接位置不能位于 SkillsFactory 自身内部")
     info = path_stat(location.repo)
     if info is None:
@@ -510,13 +517,49 @@ def check_link_location(root: Path, location: LinkLocation, *, require_repo: boo
     require_directory(location.repo)
     if location.repo.resolve() != location.repo:
         raise SyncError(f"已登记仓库路径被软链接重定向：{location.repo}")
+    factory_repo = same_existing_directory(location.repo, root)
+    if not factory_repo and (location.path == root or root in location.path.parents
+                             or any(same_existing_directory(parent, root) for parent in location.repo.parents)):
+        raise SyncError("其它仓库的链接位置不能位于 SkillsFactory 自身内部")
+    first = location.repo / location.directory.parts[0]
+    skills = root / 'skills'
+    if factory_repo and (first.name == skills.name or same_existing_directory(first, skills)):
+        raise SyncError("链接位置不能位于 Skill 派生副本目录内")
     current = location.repo
     for part in location.directory.parts:
         current /= part
         if path_stat(current) is None:
             return False
         require_directory(current)
+        if not factory_repo and same_existing_directory(current, root):
+            raise SyncError("其它仓库的链接位置不能位于 SkillsFactory 自身内部")
     return True
+
+
+def check_workbench_link_add(root: Path, directory: Path, names: list[str]) -> None:
+    parts = directory.parts
+    workbench = root / 'workbench'
+    if parts[0].casefold() != workbench.name:
+        return
+    # The derived-copy directory exists for add. Use it to detect case aliases
+    # even when the workbench or drafts directory has yet to be created.
+    case_insensitive = same_existing_directory(root / 'skills', root / 'SKILLS')
+    if parts[0] != workbench.name and not case_insensitive:
+        return
+    compared_parts = tuple(part.casefold() for part in parts) if case_insensitive else parts
+    compared_names = [name.casefold() for name in names] if case_insensitive else names
+    if len(parts) > 1 and compared_parts[1] == '_template':
+        # Discovery skips the directory entry spelled exactly '_template'.
+        template = workbench / '_template'
+        if path_stat(template) is None:
+            if parts[1] == template.name:
+                return
+        elif template in workbench.iterdir():
+            return
+    if (len(parts) == 1
+            or (len(parts) == 2 and 'drafts' in compared_names)
+            or compared_parts[2:3] == ('drafts',)):
+        raise SyncError(f"不能在 sync 扫描的工作台或 drafts 发布包路径创建软链接：{root / directory}")
 
 
 def registry_path(root: Path) -> Path:
@@ -622,8 +665,11 @@ def link_status(root: Path, path: Path) -> tuple[str, str]:
 def list_links(root: Path, repo: str | None, directory: str) -> None:
     _raw, registered = read_registry(root)
     default = LinkLocation(root, SHARED_SKILLS_DIR)
-    locations = [link_location(repo, directory)] if repo is not None else [default] + [
-        location for location in registered if not is_default_link_location(root, location)]
+    if repo is not None:
+        locations = [canonical_factory_location(root, link_location(repo, directory))]
+    else:
+        locations = [default] + [
+            location for location in registered if not is_default_link_location(root, location)]
     default_error = None
     for location in locations:
         print(f'\n链接位置 {display(location.path)}'
@@ -638,7 +684,10 @@ def list_links(root: Path, repo: str | None, directory: str) -> None:
         if not exists:
             print('  位置不存在')
             continue
-        children = sorted(location.path.iterdir())
+        # Relative targets must be compared using the factory root's spelling.
+        directory_path = (root / location.directory if same_existing_directory(location.repo, root)
+                          else location.path)
+        children = sorted(directory_path.iterdir())
         if not children:
             print('  空目录')
         for path in children:
@@ -679,6 +728,8 @@ def build_link_plan(root: Path, action: str, location: LinkLocation,
         after = encode_registry(remaining) if remaining != locations else raw
         return LinkPlan(action, location, {}, {}, raw, after)
     exists = check_link_location(root, location, require_repo=True)
+    factory_repo = same_existing_directory(location.repo, root)
+    directory_path = root / location.directory if factory_repo else location.path
     for name in names:
         validate_skill_name(name)
     if all_skills:
@@ -687,24 +738,26 @@ def build_link_plan(root: Path, action: str, location: LinkLocation,
         else:
             selected = []
             if exists:
-                for path in sorted(location.path.iterdir()):
+                for path in sorted(directory_path.iterdir()):
                     info = path.lstat()
                     if stat.S_ISLNK(info.st_mode) and owns_link(root, path, os.readlink(path)):
                         selected.append(path.name)
     else:
         selected = list(dict.fromkeys(names))
+    if action == 'add' and factory_repo and selected:
+        check_workbench_link_add(root, location.directory, selected)
     before, after = {}, {}
     for name in selected:
         validate_skill_name(name)
         if action == 'add':
             validate_link_source(root, name)
-        path = location.path / name
+        path = directory_path / name
         text = link_text(path) if exists else None
         if text is not None and not owns_link(root, path, text):
             raise SyncError(f"软链接不指向本库对应 Skill，不覆盖或删除：{path}")
         before[name] = text
         target = root / 'skills' / name
-        new_text = os.path.relpath(target, location.path) if location.repo == root else str(target)
+        new_text = os.path.relpath(target, directory_path) if factory_repo else str(target)
         after[name] = (text if text is not None else new_text) if action == 'add' else None
     if action == 'add' and selected and not is_default_link_location(root, location) and location not in locations:
         locations.append(location)
@@ -1571,9 +1624,9 @@ def main(argv: list[str] | None = None) -> int:
                 # including a dangling or cyclic one. Forget only edits the index.
                 lexical = link_location(args.repo, args.skills_dir, resolve_repo=False)
                 location = (lexical if lexical in read_registry(root)[1]
-                            else link_location(args.repo, args.skills_dir))
+                            else canonical_factory_location(root, link_location(args.repo, args.skills_dir)))
             else:
-                location = link_location(args.repo, args.skills_dir)
+                location = canonical_factory_location(root, link_location(args.repo, args.skills_dir))
             plan = build_link_plan(root, args.operation, location,
                                    getattr(args, "names", []), getattr(args, "all_skills", False))
             print_link_plan(plan)
