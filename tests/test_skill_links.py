@@ -523,6 +523,29 @@ class LinkTests(unittest.TestCase):
                 self.assertIn(str(cyclic), result.stderr)
                 cyclic.unlink()
 
+    def test_cyclic_factory_default_case_alias_does_not_hide_registered_locations(self):
+        if not (self.root / 'SKILLS').exists():
+            self.skipTest('filesystem distinguishes path case')
+        self.repo = self.root
+        alias = cli.link_location(str(self.root), '.AGENTS/SKILLS')
+        self.run_cli('add', 'beta', '--skills-dir', str(alias.directory), '--apply')
+        self.assertEqual(cli.read_registry(self.root)[1], [alias])
+
+        self.repo = self.base / 'z-consumer'
+        self.repo.mkdir()
+        self.run_cli('add', 'alpha', '--apply')
+        default = self.root / '.agents/skills'
+        for cyclic, reported in ((alias.path, default), (alias.path.parent, default.parent)):
+            with self.subTest(cyclic=cyclic):
+                shutil.rmtree(cyclic)
+                cyclic.symlink_to(cyclic.name)
+                result = self.run_cli('list', repo=False, expected=2)
+                self.assertIn(str(self.repo / '.agents/skills'), result.stdout)
+                self.assertIn('有效链接 "alpha"', result.stdout)
+                self.assertIn(f'{reported}\n', result.stderr)
+                self.assertEqual(result.stdout.count('链接位置 '), 2)
+                cyclic.unlink()
+
     def test_default_registration_deduplicates_and_forget_keeps_discovery(self):
         self.repo = self.root
         self.registry.parent.mkdir()

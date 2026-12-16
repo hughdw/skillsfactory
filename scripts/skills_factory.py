@@ -662,6 +662,32 @@ def link_status(root: Path, path: Path) -> tuple[str, str]:
     return '有效链接', text
 
 
+def is_default_list_location(root: Path, location: LinkLocation) -> bool:
+    if is_default_link_location(root, location):
+        return True
+
+    parts = location.directory.parts
+    default_parts = SHARED_SKILLS_DIR.parts
+    if tuple(part.casefold() for part in parts) != default_parts:
+        return False
+    try:
+        if not same_existing_directory(location.repo, root) or location.repo.resolve() != location.repo:
+            return False
+        current, default = location.repo, root
+        # Compare directory entries without traversing a broken component.
+        for part, default_part in zip(parts, default_parts):
+            current /= part
+            default /= default_part
+            info, default_info = path_stat(current), path_stat(default)
+            if info is None or default_info is None or not os.path.samestat(info, default_info):
+                return False
+            if not stat.S_ISDIR(info.st_mode):
+                return True
+    except (OSError, RuntimeError):
+        return False
+    return False
+
+
 def list_links(root: Path, repo: str | None, directory: str) -> None:
     _raw, registered = read_registry(root)
     default = LinkLocation(root, SHARED_SKILLS_DIR)
@@ -669,7 +695,7 @@ def list_links(root: Path, repo: str | None, directory: str) -> None:
         locations = [canonical_factory_location(root, link_location(repo, directory))]
     else:
         locations = [default] + [
-            location for location in registered if not is_default_link_location(root, location)]
+            location for location in registered if not is_default_list_location(root, location)]
     default_error = None
     for location in locations:
         print(f'\n链接位置 {display(location.path)}'
